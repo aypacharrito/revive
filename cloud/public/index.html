@@ -8,9 +8,9 @@
   <meta property="og:title" content="REVIVE — Keep Play Alive" />
   <meta property="og:description" content="Your games. One home. A free Windows desktop launcher." />
   <title>REVIVE — Keep Play Alive</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="preload" href="/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/styles.css" />
   <script defer src="/site.js"></script>
 </head>
@@ -48,7 +48,6 @@
         <div class="float-label"><span></span> Your library, ready to play</div>
       </div>
     </section>
-    <div class="shell thin-divider"></div>
     <section class="shell features-section" id="features"><div class="section-kicker">MADE FOR THE GAMES YOU LOVE</div><h2>Old favorites. <span>New home.</span></h2><p class="section-intro">A familiar way to organize and launch your games, inspired by the best parts of modern gaming clients—with a personality of its own.</p>
       <div class="feature-grid">
         <article class="feature-card"><div class="card-icon">▦</div><h3>One unified library</h3><p>Bring legally obtained PC game installations together and launch favorites from a single place.</p><small>Available in prototype</small></article>
@@ -59,7 +58,7 @@
         <article class="feature-card"><div class="card-icon">♡</div><h3>Preservation first</h3><p>Game-specific multiplayer compatibility is the long-term goal—not an untested promise.</p><small class="beta">Multiplayer restoration in research</small></article>
       </div>
     </section>
-    <section class="shell promise"><div class="promise-content"><span class="section-kicker">A PLACE FOR OLD FAVORITES</span><h2>Great games deserve another life.</h2><p>REVIVE is an independent, free desktop project for people who still care about the games they grew up with. Every feature moves us closer to keeping those worlds within reach.</p></div><div class="promise-art" aria-hidden="true"><div class="orbit one"></div><div class="orbit two"></div><strong>R</strong></div></section>
+    <section class="shell promise"><div class="promise-content"><span class="section-kicker">A PLACE FOR OLD FAVORITES</span><h2>Great games deserve another life.</h2><p>REVIVE is an independent, free desktop project for people who still care about the games they grew up with. Every feature moves us closer to keeping those worlds within reach.</p></div><div class="promise-art" aria-hidden="true"><strong>R</strong></div></section>
     <section class="download-section" id="download"><div class="shell"><span class="section-kicker">WINDOWS DESKTOP</span><h2>Ready when you are.</h2><p>Download REVIVE for free. No subscription, no paid games, and no mandatory donation.</p>
       <div class="download-actions"><a id="installer-link" class="btn btn-primary" href="#download" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16" /></svg><span id="installer-label">Windows installer not released</span></a></div>
       <p id="release-status" class="release-status" aria-live="polite">Checking for an official Windows build…</p><div class="download-technical"><span>Windows 10 / 11</span><span>Free launcher</span><span>No account needed for local games</span></div></div></section>
