@@ -1,13 +1,13 @@
 import {icon} from '../modules/icons.mjs';
 import {escapeHTML as esc,duration,dateLabel} from '../modules/format.mjs';
-import {btn,art,tone} from '../modules/shared.mjs';
+import {btn,art} from '../modules/shared.mjs';
 import {profile} from '../modules/profiles.mjs';
 export function gameView(s){
  const g=s.games.find(v=>v.id===s.selected);if(!g)return '';
  const p=profile(g.compatibilityId||g.title),emulated=g.kind==='emulated',active=(s.runningGames||[]).includes(g.id)||s.running===g.id;
  const facts=[g.lastPlayedAt?`Last played ${dateLabel(g.lastPlayedAt)}`:'Never played',g.minutes?duration(g.minutes):'',emulated?esc(g.platform||''):''].filter(Boolean).join(' · ');
  return `<button type="button" class="btn quiet back" data-action="library">${icon('back',18)}<span>Library</span></button>
- <section class="game-hero ${s.artwork[g.id]?'':`plain tone-${tone(g.title)}`}">${s.artwork[g.id]?art(g,'hero',s.artwork[g.id]):''}<div class="resume-copy"><h1>${esc(g.title)}</h1><p>${facts}</p><div class="actions">${btn('play',active?'Running':'Play',{kind:'primary',ico:'play',attrs:active?'disabled':''})}<button type="button" class="btn icon-only" data-action="favorite" aria-pressed="${!!g.favorite}" aria-label="Favorite" title="Favorite">${icon('star',18)}</button><button type="button" class="btn icon-only" data-action="artwork" aria-label="Change cover" title="Change cover">${icon('image',18)}</button></div></div></section>
+ <section class="game-hero">${art(g,'hero',s.artwork[g.id],s.wholeArt?.[g.id])}<div class="resume-copy"><h1>${esc(g.title)}</h1><p>${facts}</p><div class="actions">${btn('play',active?'Running':'Play',{kind:'primary',ico:'play',attrs:active?'disabled':''})}<button type="button" class="btn icon-only" data-action="favorite" aria-pressed="${!!g.favorite}" aria-label="Favorite" title="Favorite">${icon('star',18)}</button><button type="button" class="btn icon-only" data-action="artwork" aria-label="Change cover" title="Change cover">${icon('image',18)}</button></div></div></section>
  <div class="columns"><div class="stack">
   <section class="card"><h2>Multiplayer</h2><p class="lead">${emulated?'Depends on the emulator':esc(p.support)}</p><p>${emulated?'Online play depends on the emulator, its core and the game.':esc(p.verdict)}</p><div class="actions">${btn('multiplayer','What to try',{ico:'users'})}${p.links.map(l=>`<a class="link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ${icon('external',14)}</a>`).join('')}</div></section>
   <section class="card"><h2>Game not working?</h2><p>Check its files for what is missing.</p><div class="actions">${btn('diagnostics','Check this game',{ico:'cpu'})}</div></section>

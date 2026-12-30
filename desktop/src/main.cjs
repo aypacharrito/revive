@@ -10,6 +10,7 @@ const { createSnapshot, listSnapshots, restoreSnapshot, unpackSaveDirectory } = 
 const { validateEndpoint, uploadLatest, downloadLatest } = require('./core/cloud.cjs');
 const { profileFor } = require('./core/profiles.cjs');
 const { importArtwork, artworkData } = require('./core/artwork.cjs');
+const { createCoverService } = require('./core/covers.cjs');
 const { validateDownload } = require('./core/verified-download.cjs');
 const { createDownloadManager } = require('./core/download-jobs.cjs');
 const { collectCode } = require('./core/source-review.cjs');
@@ -25,6 +26,7 @@ if (profileDirectory) app.setPath('userData', path.resolve(profileDirectory));
 let win;
 let updates;
 let downloads;
+let covers;
 const gameSessions = new Set();
 const runningGames = new Set();
 let reviewPreview = null;
@@ -219,7 +221,7 @@ function register() {
     const chosen=await dialog.showOpenDialog(win,{title:`Import your own ${system.label} game file`,properties:['openFile'],filters:[{name:`${system.label} content`,extensions:system.ext}]});
     if(chosen.canceled)return null;
     const result=importConsoleGame(chosen.filePaths[0],platform,listGames());
-    if(!result.existed)writeLibrary(resolveFiles().library,result.games);
+    if(!result.existed){writeLibrary(resolveFiles().library,result.games);covers.run();}
     return result.game;
   });
   ipcMain.handle('multiplayer:networkCheck',()=>networkReadiness());
@@ -265,7 +267,7 @@ function register() {
     const choice = await dialog.showOpenDialog(win, { title: 'Select a game executable you own', properties: ['openFile'], filters: [{ name: 'Windows Games', extensions: ['exe'] }] });
     if (choice.canceled) return null;
     const result = importExecutable(choice.filePaths[0], listGames());
-    if (!result.existed) writeLibrary(resolveFiles().library, result.games);
+    if (!result.existed) { writeLibrary(resolveFiles().library, result.games); covers.run(); }
     return result.game;
   });
   ipcMain.handle('library:scanFolder', async () => {
@@ -275,7 +277,7 @@ function register() {
   });
   ipcMain.handle('library:addCandidate', (_e, exe) => {
     const result = importExecutable(exe, listGames());
-    if (!result.existed) writeLibrary(resolveFiles().library, result.games);
+    if (!result.existed) { writeLibrary(resolveFiles().library, result.games); covers.run(); }
     return result.game;
   });
   ipcMain.handle('library:remove', (_e, id) => {
@@ -286,7 +288,9 @@ function register() {
   ipcMain.handle('library:rename', (_e, id, title) => {
     if (typeof title !== 'string' || !title.trim() || title.length > 100) throw new Error('Enter a game name (1–100 characters).');
     selectedGame(id);
-    return setGame(id, { title: title.trim() });
+    const renamed = setGame(id, { title: title.trim() });
+    covers.run();
+    return renamed;
   });
   ipcMain.handle('library:inspect', (_e, id) => inspectAsync(selectedGame(id)));
   ipcMain.handle('library:reveal', (_e, id) => shell.showItemInFolder(selectedGame(id).exe));
@@ -371,6 +375,7 @@ if (primaryInstance) app.whenReady().then(() => {
     }
   });
   updates = createUpdateService({ app, sessions:gameSessions, emit: state => stateEvent('updates:state', state) });
+  covers = createCoverService({ list: listGames, update: setGame, root: () => resolveFiles().artwork, changed: () => stateEvent('library:changed') });
   register();
   const titleBar = () => nativeTheme.shouldUseDarkColors ? {color:'#111a30',symbolColor:'#f4f6fb',height:42} : {color:'#edf2fb',symbolColor:'#0f1930',height:42};
   nativeTheme.on('updated', () => { if (win && !win.isDestroyed() && process.platform !== 'darwin') win.setTitleBarOverlay(titleBar()); });
@@ -381,7 +386,7 @@ if (primaryInstance) app.whenReady().then(() => {
   });
   win.webContents.on('will-navigate',(event)=>event.preventDefault());
   win.loadFile(path.join(__dirname, '../ui/index.html'));
-  win.webContents.once('did-finish-load', () => updates.start());
+  win.webContents.once('did-finish-load', () => { updates.start(); covers.run(); });
 });
 app.on('before-quit', () => { updates?.stop(); downloads?.shutdown(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
