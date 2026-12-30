@@ -14,6 +14,22 @@ test('names come from the title, or the folder when the program is called Game.e
   assert.deepEqual(namesFor({ title: 'Game', root: 'C:\\Games\\Hollow Knight\\Binaries\\Win64' }), ['Hollow Knight']);
   assert.deepEqual(namesFor({ title: 'Metroid Fusion (USA)', root: 'D:\\ROMs' })[0], 'Metroid Fusion');
 });
+test('console folders are ignored unless the file has no name, and general folders never count', () => {
+  assert.deepEqual(namesFor({ kind: 'emulated', title: 'Halo 2', root: 'D:\\Blur' }), ['Halo 2']);
+  assert.deepEqual(namesFor({ kind: 'emulated', title: 'EBOOT', root: 'D:\\Demons Souls\\PS3_GAME\\USRDIR' }), ['Demons Souls']);
+  assert.deepEqual(namesFor({ title: 'Game', root: 'D:\\Library\\Test' }), []);
+});
+test('a source that cannot be asked means looking again later, not giving up', async () => {
+  const busy = web([['wikipedia', reply(429)]]);
+  await assert.rejects(createCoverFinder(busy).find(game('Blur')), /429/);
+  const found = web([['wikipedia', reply(429)], ['Halo%202%20(USA).png', reply(200, picture)]]);
+  assert.equal((await createCoverFinder(found).find(game('Halo 2', { kind: 'emulated', platform: 'xbox' }))).source, 'Libretro');
+});
+test('a missing console picture falls back to the next region', async () => {
+  const tree = ['Mario (USA) (Rev 1)', 'Mario (Japan)'].map(name => ({ path: `Named_Boxarts/${name}.png` }));
+  const net = web([['api.github.com', reply(200, { tree })], ['Mario%20(Japan).png', reply(200, picture)]]);
+  assert.equal((await createCoverFinder(net).find(game('Mario', { kind: 'emulated', platform: 'n64' }))).source, 'Libretro');
+});
 test('only the same game counts as a match', () => {
   for (const [a, b] of [['Blur', 'Blur (video game)'], ['The Witcher 3 Wild Hunt', 'The Witcher® 3: Wild Hunt'], ['Final Fantasy VII', 'FINAL FANTASY 7'], ['Batman Arkham City', 'Batman: Arkham City GOTY'], ['Legend of Zelda, The', 'The Legend of Zelda']]) assert.ok(sameName(a, b), a);
   for (const [a, b] of [['Blur', 'Blurred Lines'], ['Portal', 'Portal 2'], ['Doom', 'Doom Eternal'], ['', '']]) assert.ok(!sameName(a, b), a);

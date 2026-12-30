@@ -15,7 +15,7 @@ const LIBRETRO = Object.freeze({
 });
 const REGIONS = ['(USA)', '(USA, Europe)', '(World)'];
 const IMAGE_HOSTS = /(?:^|\.)(?:steamstatic\.com|gog-statics\.com|gog\.com|libretro\.com|wikimedia\.org)$/i;
-const GENERIC = /^(?:game|games|app|application|main|start|play|launch|launcher|client|bin|bin32|bin64|binaries|binary|win|win32|win64|windows|x64|x86|build|release|retail|shipping|system|data|content|files|common|steamapps|program files.*|downloads?|desktop|documents|eboot|usrdir|ps3 game|disc ?\d*|cd ?\d*|dvd ?\d*|[a-z]:?|)$/i;
+const GENERIC = /^(?:game|games|app|application|main|start|play|launch|launcher|client|bin|bin32|bin64|binaries|binary|win|win32|win64|windows|x64|x86|build|release|retail|shipping|system|data|content|files|common|steamapps|program files.*|downloads?|desktop|documents|lib|library|test|tests|tools|roms?|isos?|emulators?|my games|users?|public|eboot|usrdir|ps3 game|disc ?\d*|cd ?\d*|dvd ?\d*|[a-z]:?|)$/i;
 const NOISE = /\b(?:win(?:dows)?[ -]?(?:32|64)?|x(?:64|86)|shipping|dx(?:9|10|11|12)|vulkan|final|retail|launcher|repack|portable|goty|build ?\d+|v?\d+(?:\.\d+)+)\b/gi;
 const EDITION = /\b(?:the )?(?:complete|definitive|deluxe|ultimate|enhanced|remastered|gold|standard|digital|game of the year|goty|anniversary|legacy)(?: edition)?\b|\bedition\b/g;
 const ROMAN = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10', xi: '11', xii: '12', xiii: '13', xiv: '14', xv: '15', xvi: '16' };
@@ -39,9 +39,11 @@ function sameName(wanted, found) {
 }
 /** The names worth asking for, best first. A program called Game.exe is looked up by its folder. */
 function namesFor(game) {
-  const folders = String(game.root || '').split(/[\\/]+/).filter(Boolean).reverse().slice(0, 4);
+  const folders = String(game.root || '').split(/[\\/]+/).filter(Boolean).reverse().slice(0, 3);
   const names = [];
   for (const raw of [game.title, game.compatibilityId, ...folders]) {
+    // Console games usually share one folder, so its name only counts when the file has none of its own.
+    if (names.length && game.kind === 'emulated' && folders.includes(raw)) break;
     const name = clean(raw);
     if (name.length < 2 || GENERIC.test(name) || /^[A-Z]{4}\d{5}$/.test(name)) continue;
     if (!names.some(known => key(known) === key(name))) names.push(name);
@@ -127,8 +129,12 @@ function createCoverFinder({ fetchImpl = fetch, timeout = 9000 } = {}) {
       if (image) return image;
     }
     const region = label => { const at = ['(USA', '(World', '(Europe', '(Japan'].findIndex(part => label.includes(part)); return (at < 0 ? 9 : at) + (/\((?:Beta|Demo|Proto|Sample|Disc [2-9])/i.test(label) ? 20 : 0); };
-    const hit = (await boxArtNames(system)).filter(label => sameName(name, label)).sort((a, b) => region(a) - region(b) || a.length - b.length)[0];
-    return hit ? picture(`https://thumbnails.libretro.com/${encodeURIComponent(system)}/Named_Boxarts/${encodeURIComponent(hit)}.png`) : null;
+    const hits = (await boxArtNames(system)).filter(label => sameName(name, label)).sort((a, b) => region(a) - region(b) || a.length - b.length);
+    for (const hit of hits.slice(0, 4)) {
+      const image = await picture(`https://thumbnails.libretro.com/${encodeURIComponent(system)}/Named_Boxarts/${encodeURIComponent(hit)}.png`);
+      if (image) return image;
+    }
+    return null;
   }
   async function wikipedia(name) {
     const body = await json('https://en.wikipedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', generator: 'search', gsrsearch: `${name} video game`, gsrlimit: '8', prop: 'pageimages|description', piprop: 'thumbnail', pithumbsize: '600', pilicense: 'any', pilimit: '8' }));
@@ -137,19 +143,19 @@ function createCoverFinder({ fetchImpl = fetch, timeout = 9000 } = {}) {
     return hit ? picture(hit.thumbnail.source) : null;
   }
   const STORES = [['Steam', steam], ['GOG', gog], ['Wikipedia', wikipedia]];
-  /** Returns {image, source}, null when no source has the game, or throws when every source was unreachable. */
+  /** Returns {image, source}, null when no source has the game, or throws when one could not be asked, so the game is looked up again. */
   async function find(game) {
     const local = besideGame(game);
     if (local) return local;
     const names = namesFor(game), emulated = game.kind === 'emulated';
     const sources = emulated ? [['Wikipedia', wikipedia], ['Libretro', libretro], ['Steam', steam], ['GOG', gog]] : STORES;
     // Wikipedia goes first for consoles: its pictures are reviewed, while the box art archive has a few wrong ones.
-    let answered = 0, failure = null;
+    let failure = null;
     for (const name of names) for (const [source, look] of sources) {
-      try { const image = await look(name, game); answered++; if (image) return { image, source }; }
+      try { const image = await look(name, game); if (image) return { image, source }; }
       catch (error) { failure = error; }
     }
-    if (names.length && !answered && failure) throw failure;
+    if (failure) throw failure;
     return null;
   }
   return { find };
