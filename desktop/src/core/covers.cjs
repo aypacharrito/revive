@@ -142,7 +142,8 @@ function createCoverFinder({ fetchImpl = fetch, timeout = 9000 } = {}) {
     const local = besideGame(game);
     if (local) return local;
     const names = namesFor(game), emulated = game.kind === 'emulated';
-    const sources = emulated ? [['Libretro', libretro], ['Wikipedia', wikipedia], ['Steam', steam], ['GOG', gog]] : STORES;
+    const sources = emulated ? [['Wikipedia', wikipedia], ['Libretro', libretro], ['Steam', steam], ['GOG', gog]] : STORES;
+    // Wikipedia goes first for consoles: its pictures are reviewed, while the box art archive has a few wrong ones.
     let answered = 0, failure = null;
     for (const name of names) for (const [source, look] of sources) {
       try { const image = await look(name, game); answered++; if (image) return { image, source }; }

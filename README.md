@@ -32,3 +32,7 @@ Supabase provides accounts, friends, and messages. Upstash provides presence. Th
 Cloud game packages need Cloudflare R2, which has not been configured. See [R2 setup](docs/R2_SETUP.md). Local imports and local save backup/restore work independently. AI diagnostics need a configured owner backend key. Emulator cores and game files must be supplied separately.
 
 The accompanying verification report records exactly what passed and what remains pending. See [start here](docs/REVIVE_V12_START_HERE.md) for development and release steps.
+
+## Game covers
+
+REVIVE looks for a cover for every game in the background: a picture in the game's own folder first, then Steam, GOG and Wikipedia, and for console games Wikipedia and the Libretro box art archive. It sends only the game's name. A cover is used only when the names match, a game without one stays grey, and a missing cover is looked for again after a week or as soon as the game is renamed. A cover you choose yourself is never replaced.
