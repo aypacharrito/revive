@@ -372,9 +372,9 @@ if (primaryInstance) app.whenReady().then(() => {
   });
   updates = createUpdateService({ app, sessions:gameSessions, emit: state => stateEvent('updates:state', state) });
   register();
-  const titleBar = () => nativeTheme.shouldUseDarkColors ? {color:'#000000',symbolColor:'#f5f5f5',height:42} : {color:'#f2f2f7',symbolColor:'#000000',height:42};
+  const titleBar = () => nativeTheme.shouldUseDarkColors ? {color:'#111a30',symbolColor:'#f4f6fb',height:42} : {color:'#edf2fb',symbolColor:'#0f1930',height:42};
   nativeTheme.on('updated', () => { if (win && !win.isDestroyed() && process.platform !== 'darwin') win.setTitleBarOverlay(titleBar()); });
-  win = new BrowserWindow({ width: 1440, height: 900, minWidth: 960, minHeight: 650, backgroundColor: nativeTheme.shouldUseDarkColors ? '#000000' : '#f2f2f7', title: 'REVIVE', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: titleBar(), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  win = new BrowserWindow({ width: 1440, height: 900, minWidth: 960, minHeight: 650, backgroundColor: nativeTheme.shouldUseDarkColors ? '#111a30' : '#edf2fb', title: 'REVIVE', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: titleBar(), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   win.webContents.setWindowOpenHandler(({url})=>{
     try{const parsed=new URL(url);if(parsed.protocol==='https:'&&['www.nexusmods.com','www.xbox.com','steamdb.info','www.retroarch.com','retroarch.com','www.duckstation.org','duckstation.org','pcsx2.net','www.pcsx2.net','rpcs3.net','www.rpcs3.net','xemu.app','www.xemu.app','dolphin-emu.org','www.dolphin-emu.org','buy.stripe.com','donate.stripe.com'].includes(parsed.hostname))shell.openExternal(url);}catch{}
     return {action:'deny'};
