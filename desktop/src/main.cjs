@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeTheme, safeStorage, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { spawn } = require('node:child_process');
@@ -372,7 +372,9 @@ if (primaryInstance) app.whenReady().then(() => {
   });
   updates = createUpdateService({ app, sessions:gameSessions, emit: state => stateEvent('updates:state', state) });
   register();
-  win = new BrowserWindow({ width: 1440, height: 900, minWidth: 960, minHeight: 650, backgroundColor: '#080a0e', title: 'REVIVE', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: {color:'#090b10',symbolColor:'#a5adc1',height:42}, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const titleBar = () => nativeTheme.shouldUseDarkColors ? {color:'#000000',symbolColor:'#f5f5f5',height:42} : {color:'#f2f2f7',symbolColor:'#000000',height:42};
+  nativeTheme.on('updated', () => { if (win && !win.isDestroyed() && process.platform !== 'darwin') win.setTitleBarOverlay(titleBar()); });
+  win = new BrowserWindow({ width: 1440, height: 900, minWidth: 960, minHeight: 650, backgroundColor: nativeTheme.shouldUseDarkColors ? '#000000' : '#f2f2f7', title: 'REVIVE', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: titleBar(), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   win.webContents.setWindowOpenHandler(({url})=>{
     try{const parsed=new URL(url);if(parsed.protocol==='https:'&&['www.nexusmods.com','www.xbox.com','steamdb.info','www.retroarch.com','retroarch.com','www.duckstation.org','duckstation.org','pcsx2.net','www.pcsx2.net','rpcs3.net','www.rpcs3.net','xemu.app','www.xemu.app','dolphin-emu.org','www.dolphin-emu.org','buy.stripe.com','donate.stripe.com'].includes(parsed.hostname))shell.openExternal(url);}catch{}
     return {action:'deny'};

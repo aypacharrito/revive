@@ -1,8 +1,18 @@
 import {icon} from './icons.mjs';
 import {escapeHTML as esc,duration,dateLabel} from './format.mjs';
-export const btn=(action,label,{kind='',ico='',attrs=''}={})=>`<button class="btn ${kind}" data-action="${action}" ${attrs}>${ico?icon(ico,17):''}<span>${label}</span></button>`;
-export const titleBlock=(eyebrow,title,sub,extra='')=>`<div class="page-title"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="page-sub">${sub}</p></div>${extra?`<div class="page-actions">${extra}</div>`:''}</div>`;
-export const emptyState=(ico,title,desc,action='')=>`<div class="empty-state"><div class="empty-ring">${icon(ico,29)}</div><h3>${title}</h3><p>${desc}</p>${action}</div>`;
-export function art(game,kind='card',image=null){const genre=/blur/i.test(game.title)?'blur':/sunset/i.test(game.title)?'sunset':'generic';const initials=esc(game.title).split(/\s+/).slice(0,3).join(' ');const safeImage=typeof image==='string'&&/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(image)?image:null;return `<div class="art art-${genre} art-${kind} ${safeImage?'custom-art':''}">${safeImage?`<img class="custom-cover" src="${safeImage}" alt="" />`:''}<div class="art-grid"></div><div class="art-light"></div><div class="art-watermark">${genre==='blur'?'B':genre==='sunset'?'S':'R'}</div><div class="art-copy"><span>REVIVE COLLECTION</span><strong>${initials}</strong></div><div class="art-stamp">✦</div></div>`;}
-export function gameCard(game,state){const artwork=state.artwork?.[game.id]||null;return `<button class="game-card ${state.selected===game.id?'selected':''}" data-action="select-game" data-id="${esc(game.id)}" aria-label="Open ${esc(game.title)}">${art(game,'card',artwork)}<span class="game-card-info"><span class="game-name">${esc(game.title)}</span><span class="game-last">${game.lastPlayedAt?'Played '+dateLabel(game.lastPlayedAt):'Ready to launch'} · ${duration(game.minutes||0)}</span></span><span class="game-card-foot"><span class="chip tiny">${game.kind==='emulated'?esc((game.platform||'retro').toUpperCase()):'INSTALLED'}</span><span class="icon-ghost">${icon('arrow',16)}</span></span></button>`;}
-export const selectOptions=(games,selected)=>games.map(g=>`<button class="game-option ${g.id===selected?'active':''}" data-action="select-tool-game" data-id="${esc(g.id)}">${icon('gamepad',15)} ${esc(g.title)}</button>`).join('');
+export const btn=(action,label,{kind='',ico='',attrs=''}={})=>`<button type="button" class="btn ${kind}" data-action="${action}" ${attrs}>${ico?icon(ico,18):''}<span>${label}</span></button>`;
+export const titleBlock=(title,extra='')=>`<header class="page-title"><h1>${title}</h1>${extra?`<div class="page-actions">${extra}</div>`:''}</header>`;
+export const emptyState=(ico,title,desc,action='')=>`<div class="empty-state"><span class="empty-icon">${icon(ico,32)}</span><h2>${title}</h2>${desc?`<p>${desc}</p>`:''}${action?`<div class="actions">${action}</div>`:''}</div>`;
+export const field=({label,name,ico,type='text',value='',help='',attrs=''})=>`<label class="field"><span class="field-label">${label}</span><span class="field-box">${icon(ico,18)}<input name="${name}" type="${type}" value="${esc(value)}" ${attrs}></span>${help?`<small>${help}</small>`:''}</label>`;
+export const tone=title=>[...String(title)].reduce((sum,ch)=>(sum*31+ch.codePointAt(0))%997,7)%6;
+export function art(game,kind='card',image=null){
+ const safeImage=typeof image==='string'&&/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(image)?image:null;
+ return `<span class="art art-${kind} tone-${tone(game.title)}">${safeImage?`<img src="${safeImage}" alt="">`:`<span class="art-title" aria-hidden="true">${esc(game.title)}</span>`}</span>`;
+}
+export function gameCard(game,state){
+ const artwork=state.artwork?.[game.id]||null;
+ const status=game.available===false?'Missing from this PC':game.kind==='emulated'?esc(game.platform||'Console'):'PC';
+ return `<button type="button" class="game-card" data-action="select-game" data-id="${esc(game.id)}">${art(game,'card',artwork)}<span class="game-name">${game.favorite?`<span class="fav" aria-label="Favorite">${icon('star',14)}</span>`:''}${esc(game.title)}</span><span class="game-meta">${status}${game.minutes?` · ${duration(game.minutes)}`:''}</span></button>`;
+}
+export const selectOptions=(games,selected)=>games.length<2?'':`<div class="choices">${games.map(g=>`<button type="button" class="choice" aria-pressed="${g.id===selected}" data-action="select-tool-game" data-id="${esc(g.id)}">${esc(g.title)}</button>`).join('')}</div>`;
+export {dateLabel};
