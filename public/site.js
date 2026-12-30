@@ -4,16 +4,7 @@
   const installer = document.getElementById('installer-link');
   const label = document.getElementById('installer-label');
   const status = document.getElementById('release-status');
-  // Keep an official download route available if release lookup is rate-limited.
-  const unavailable = (message) => {
-    installer.href = 'https://github.com/aypacharrito/revive/releases';
-    installer.removeAttribute('download');
-    installer.removeAttribute('aria-disabled');
-    installer.classList.remove('disabled-action');
-    label.textContent = 'View official Windows downloads';
-    status.textContent = message;
-  };
-  unavailable('Checking whether the official installer is available…');
+  // The link already opens the official releases page, so a failed lookup still works.
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 10000);
   const loadReleases=async()=>{
@@ -30,19 +21,14 @@
         const url = new URL(asset.browser_download_url);
         if (url.protocol !== 'https:' || url.hostname !== 'github.com' || !url.pathname.startsWith('/aypacharrito/revive/releases/download/')) continue;
         installer.href = url.href;
-        installer.removeAttribute('aria-disabled');
-        installer.classList.remove('disabled-action');
         installer.setAttribute('download', '');
-        label.textContent = 'Download REVIVE for Windows';
-        status.textContent = release.tag_name + (release.prerelease ? ' · Preview release' : ' · Windows installer') + ' · Free download';
+        label.textContent = 'Download for Windows';
+        status.textContent = release.prerelease ? 'Preview version ' + release.tag_name.replace(/^v/, '').replace(/-preview.*/, '') : 'Version ' + release.tag_name.replace(/^v/, '');
         return;
       }
-      unavailable('Check the official releases page for Windows installers.');
-    }).catch(() => unavailable('Release lookup is temporarily unavailable. You can still open the official Windows downloads.'))
+    }).catch(() => {})
     .finally(() => clearTimeout(timer));
-  installer.addEventListener('click', e => { if (installer.getAttribute('aria-disabled') === 'true') e.preventDefault(); });
   const donate = document.getElementById('donation-link');
-  const note = document.getElementById('donation-note');
   // The server reads DONATION_URL from Vercel, keeping configuration off the client.
   fetch('/api/donation-config', { cache: 'no-store' })
     .then(r => r.ok ? r.json() : null)
@@ -53,14 +39,6 @@
       donate.href = url.href;
       donate.target = '_blank';
       donate.rel = 'noopener noreferrer';
-      donate.removeAttribute('aria-disabled');
-      donate.classList.remove('disabled-action');
-      note.textContent = 'Optional donations are processed by the payment provider. REVIVE is free.';
+      document.getElementById('support').hidden = false;
     }).catch(() => {});
-  donate.addEventListener('click', e => {
-    if (donate.getAttribute('aria-disabled') === 'true') {
-      e.preventDefault();
-      note.textContent = 'Donations are not yet connected. REVIVE is free and no payment is required.';
-    }
-  });
 })();

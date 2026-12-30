@@ -3,67 +3,51 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0b1019" />
-  <meta name="description" content="REVIVE is a free Windows game launcher bringing your classic PC and console game library together." />
-  <meta property="og:title" content="REVIVE — Keep Play Alive" />
-  <meta property="og:description" content="Your games. One home. A free Windows desktop launcher." />
-  <title>REVIVE — Keep Play Alive</title>
-  <meta name="color-scheme" content="dark" />
+  <title>REVIVE, a free game launcher for Windows</title>
+  <meta name="description" content="Keep your PC and console games in one library, back up your saves and play. Free for Windows 10 and 11." />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+  <meta property="og:title" content="REVIVE" />
+  <meta property="og:description" content="Your PC and console games in one library. Free for Windows." />
   <link rel="preload" href="/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/styles.css" />
   <script defer src="/site.js"></script>
 </head>
-<body>
-  <header class="site-header">
-    <div class="shell navigation">
-      <a href="#home" class="brand" aria-label="REVIVE Home">
-        <span class="brand-icon">R<span class="spark">✦</span></span>
-        <span class="brand-text">REVIVE<small>KEEP PLAY ALIVE</small></span>
-      </a>
-      <nav aria-label="Site navigation"><a href="#features">Features</a><a href="#showcase">The launcher</a><a href="#download">Download</a></nav>
-      <div class="nav-actions"><a class="support-link" href="#support">Support REVIVE</a><a class="small-download" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16" /></svg> Get REVIVE</a></div>
-    </div>
+<body id="home">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="shell bar">
+    <a href="#home" class="brand">REVIVE</a>
+    <nav aria-label="Main"><a href="#features">Features</a><a href="#download">Download</a></nav>
   </header>
-  <main id="home">
+  <main id="main">
     <section class="shell hero">
-      <div class="hero-copy"><span class="eyebrow">YOUR NEXT GAME STARTS HERE</span>
-        <h1>Your games.<br/><span>One home.</span></h1>
-        <p>Rediscover the games that made you a gamer. One place for your PC favorites, classic console collections, and the worlds you want to revisit.</p>
-        <div class="hero-buttons"><a href="#download" class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16" /></svg>Download for Windows</a><a class="btn btn-ghost" href="#showcase">Explore the launcher <span aria-hidden="true">↗</span></a></div>
-        <p class="hero-foot"><span class="online-dot"></span> Free to use <span class="dot-separator">·</span> Windows desktop <span class="dot-separator">·</span> In active development</p>
-      </div>
-      <div class="hero-visual" id="showcase">
-        <div class="light-glow" aria-hidden="true"></div>
-        <div class="client-window" aria-label="Conceptual preview of REVIVE's game library, not a real production screenshot" role="img">
-          <div class="window-chrome"><i></i><i></i><i></i><span>REVIVE / LIBRARY</span></div>
-          <div class="client-grid"><aside class="client-sidebar"><strong><b>R</b> REVIVE</strong><span class="active">▦ &nbsp; Library</span><span>▤ &nbsp; Consoles</span><span>☷ &nbsp; Friends</span><span>☁ &nbsp; Cloud</span><span>↓ &nbsp; Downloads</span><small>YOUR SPACE</small></aside>
-            <div class="client-content"><div class="client-top"><div><small>WELCOME BACK</small><h3>Your collection</h3></div><span>⌕ &nbsp; Search games</span></div>
-              <div class="client-feature"><div><small>YOUR LIBRARY. YOUR WORLD.</small><h4>Every game<br/>has a story.</h4><span class="fake-button">YOUR GAMES →</span></div><span class="feature-letter">R</span></div>
-              <div class="client-caption">YOUR LIBRARY <span>ALL GAMES</span></div>
-              <div class="client-tiles"><div>RACING</div><div>ARCADE</div><div>ADVENTURE</div><div>CLASSICS</div></div>
-            </div>
-          </div>
-        </div>
-        <div class="float-label"><span></span> Your library, ready to play</div>
+      <h1>All your games in one place.</h1>
+      <p>Bring your PC and console games into one library, keep your saves safe and start playing.</p>
+      <a class="btn" href="#download">Get REVIVE for Windows</a>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="/library-light-1200.webp 1200w, /library-light.webp 2400w" sizes="(max-width: 1200px) 94vw, 1120px" />
+        <img src="/library-dark-1200.webp" srcset="/library-dark-1200.webp 1200w, /library-dark.webp 2400w" sizes="(max-width: 1200px) 94vw, 1120px" width="1200" height="760" fetchpriority="high" alt="The REVIVE library with a game ready to continue and a grid of PC and console games" />
+      </picture>
+    </section>
+    <section class="shell" id="features">
+      <h2>Made for the games you go back to</h2>
+      <div class="features">
+        <article><h3>One library</h3><p>Add the games already on your PC and open any of them from the same screen.</p></article>
+        <article><h3>Console classics</h3><p>Connect the emulators you use and keep those games next to your PC games.</p></article>
+        <article><h3>Save backups</h3><p>Back up a save on your PC or to your own cloud storage. Restore it whenever you need it.</p></article>
+        <article><h3>Friends and chat</h3><p>Add friends and send messages. This part is still in beta.</p></article>
       </div>
     </section>
-    <section class="shell features-section" id="features"><div class="section-kicker">MADE FOR THE GAMES YOU LOVE</div><h2>Old favorites. <span>New home.</span></h2><p class="section-intro">A familiar way to organize and launch your games, inspired by the best parts of modern gaming clients—with a personality of its own.</p>
-      <div class="feature-grid">
-        <article class="feature-card"><div class="card-icon">▦</div><h3>One unified library</h3><p>Bring legally obtained PC game installations together and launch favorites from a single place.</p><small>Available in prototype</small></article>
-        <article class="feature-card"><div class="card-icon">✥</div><h3>Console classics</h3><p>Link supported emulators you've installed yourself, and keep your classic titles organized.</p><small>Emulator linking available</small></article>
-        <article class="feature-card"><div class="card-icon">♧</div><h3>Friends & community</h3><p>Friends, messages, and online status are being developed as cloud services connect.</p><small class="beta">Cloud features in beta</small></article>
-        <article class="feature-card"><div class="card-icon">☁</div><h3>Save backups</h3><p>Back up progress locally and link compatible storage for manual cloud save snapshots.</p><small>Manual saves available</small></article>
-        <article class="feature-card"><div class="card-icon">↻</div><h3>Automatic updates</h3><p>Installed releases are designed to download signed updates and apply them at a safe time.</p><small class="beta">Signed releases required</small></article>
-        <article class="feature-card"><div class="card-icon">♡</div><h3>Preservation first</h3><p>Game-specific multiplayer compatibility is the long-term goal—not an untested promise.</p><small class="beta">Multiplayer restoration in research</small></article>
+    <section class="shell" id="download">
+      <div class="get">
+        <div><h2>Get REVIVE</h2><p>Free for Windows 10 and 11. You only need an account to use friends and chat.</p></div>
+        <div class="get-action"><a id="installer-link" class="btn" href="https://github.com/aypacharrito/revive/releases"><span id="installer-label">See Windows downloads</span></a><p id="release-status" aria-live="polite"></p></div>
       </div>
+      <div class="give" id="support" hidden><p id="donation-note">REVIVE is free. If you want to help pay for it, you can.</p><a href="#support" id="donation-link">Donate</a></div>
     </section>
-    <section class="shell promise"><div class="promise-content"><span class="section-kicker">A PLACE FOR OLD FAVORITES</span><h2>Great games deserve another life.</h2><p>REVIVE is an independent, free desktop project for people who still care about the games they grew up with. Every feature moves us closer to keeping those worlds within reach.</p></div><div class="promise-art" aria-hidden="true"><strong>R</strong></div></section>
-    <section class="download-section" id="download"><div class="shell"><span class="section-kicker">WINDOWS DESKTOP</span><h2>Ready when you are.</h2><p>Download REVIVE for free. No subscription, no paid games, and no mandatory donation.</p>
-      <div class="download-actions"><a id="installer-link" class="btn btn-primary" href="#download" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16" /></svg><span id="installer-label">Windows installer not released</span></a></div>
-      <p id="release-status" class="release-status" aria-live="polite">Checking for an official Windows build…</p><div class="download-technical"><span>Windows 10 / 11</span><span>Free launcher</span><span>No account needed for local games</span></div></div></section>
-    <section class="shell support-section" id="support"><div><span class="section-kicker">KEEP THE PROJECT ALIVE</span><h2>Support the future of REVIVE.</h2><p>Optional donations help support development. They do not purchase, unlock, or license copyrighted game files.</p><p class="support-note" id="donation-note">Donation checkout will become available once the project owner connects a payment link.</p></div><a href="#support" id="donation-link" class="btn btn-ghost" aria-disabled="true">♡ &nbsp; Donate to REVIVE</a></section>
   </main>
-  <footer class="shell footer"><a href="#home" class="brand"><span class="brand-icon">R</span><span class="brand-text">REVIVE</span></a><p>© <span id="year">2026</span> REVIVE · Independent project. Not affiliated with Steam, Xbox, or game publishers.</p><div><a href="https://github.com/aypacharrito/revive">GitHub</a><a href="#support">Support</a></div></footer>
+  <footer class="shell"><p>© <span id="year">2026</span> REVIVE. Independent, and not affiliated with any game publisher or store.</p><a href="https://github.com/aypacharrito/revive">GitHub</a></footer>
 </body>
 </html>

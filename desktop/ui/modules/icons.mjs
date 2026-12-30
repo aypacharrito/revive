@@ -29,7 +29,11 @@ const paths={
  trash:'<path d="M3 6h18M8 6V4h8v2m-11 0 1 15h12l1-15M10 10v7m4-7v7"/>',
  gamepad:'<path d="M7 8h10a5 5 0 0 1 4.5 3l1.1 6.5a2.5 2.5 0 0 1-4 2.4L15 17H9l-3.6 2.9a2.5 2.5 0 0 1-4-2.4L2.5 11A5 5 0 0 1 7 8Z"/><path d="M6 12h5M8.5 9.5v5M16 12h.1m3 2h.1"/>',
  alert:'<path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3h.01"/>',
- sliders:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--surface)"/><circle cx="15" cy="12" r="2" fill="var(--surface)"/><circle cx="8" cy="18" r="2" fill="var(--surface)"/>'
+ mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+ lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+ chat:'<path d="M4 5h16v11H10l-5 4v-4H4Z"/>',
+ send:'<path d="M12 19V5m-6 6 6-6 6 6"/>',
+ sliders:'<path d="m7 10 5 5 5-5"/>'
 };
 export function icon(name,size=18){return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${paths[name]||paths.info}</svg>`;}
 export function replaceIcons(root=document){root.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon,Number(el.dataset.size)||17)});}
