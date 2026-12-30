@@ -1,7 +1,7 @@
 @font-face{font-family:"DM Sans";src:url(/fonts/dm-sans.woff2) format("woff2");font-weight:100 1000;font-display:swap}
 @font-face{font-family:"Space Grotesk";src:url(/fonts/space-grotesk.woff2) format("woff2");font-weight:300 700;font-display:swap}
 @font-face{font-family:"DM Fallback";src:local("Arial");size-adjust:104%;ascent-override:95%;descent-override:30%;line-gap-override:0%}
-:root{color-scheme:dark light;--page:#111a30;--card:#1b2745;--text:#f4f6fb;--second:#b4bfd6;--t1:#24508c;--t2:#1a5c41;--t3:#6b4d0e;--t4:#74382c;--accent:#684eae;--accent-text:#b4a3f5;--display:"Space Grotesk","DM Fallback",sans-serif}
+:root{color-scheme:dark light;--page:#111a30;--card:#1b2745;--text:#f4f6fb;--second:#b4bfd6;--accent:#684eae;--accent-text:#b4a3f5;--display:"Space Grotesk","DM Fallback",sans-serif}
 @media(prefers-color-scheme:light){:root{--page:#edf2fb;--card:#fff;--text:#0f1930;--second:#48556f;--accent-text:#58478c}}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -25,7 +25,7 @@ p{color:var(--second);max-width:34em}
 .hero img{display:block;width:100%;height:auto;margin-top:clamp(40px,5vw,64px);border-radius:20px;box-shadow:0 24px 64px rgb(0 0 0/.18)}
 section[id]{padding-top:clamp(72px,8vw,96px);scroll-margin-top:0}
 .features{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:32px}
-.features article,.get{background:var(--card);border-radius:20px;padding:clamp(24px,3vw,32px)}.features p{margin-top:8px;color:#e6eaf3}.features article{color:#fff;background:var(--t1)}.features article:nth-child(2){background:var(--t2)}.features article:nth-child(3){background:var(--t3)}.features article:nth-child(4){background:var(--t4)}
+.features article,.get{background:var(--card);border-radius:20px;padding:clamp(24px,3vw,32px)}.features p{margin-top:8px}
 .get{display:grid;grid-template-columns:1fr auto;gap:32px;align-items:center;padding-block:clamp(32px,4vw,48px)}.get p{margin-top:12px}.get-action{text-align:center}.get-action p{font-size:15px}.get-action p:empty{display:none}
 .give{display:flex;align-items:center;gap:20px;margin-top:24px}.give[hidden]{display:none}.give a{color:var(--accent-text);font-weight:600}
 footer{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-block:64px 40px}footer p{font-size:15px}
