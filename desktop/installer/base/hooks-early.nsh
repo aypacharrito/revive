@@ -21,6 +21,7 @@
         Pop $0
         ${If} $0 != "yes"
           AppSetup::Close
+          SetOutPath $TEMP   ; let go of our own folder, so it can be deleted
           SetErrorLevel 1
           Quit
         ${EndIf}
@@ -42,6 +43,7 @@
       ${EndIf}
       AppSetup::Removed $0
       AppSetup::Close
+      SetOutPath $TEMP
     ${EndIf}
   !else
     !ifndef BUILD_UNINSTALLER

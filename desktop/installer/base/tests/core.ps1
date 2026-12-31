@@ -67,6 +67,7 @@ Wipe; $p = Start-Process $New -PassThru; [void](Press 'Cancel'); [void](Wait-For
 Check 'cancel on a new PC leaves nothing' (!(Test-Path $App) -and !(Uninstall-Key) -and !(Test-Path "$App.new"))
 
 Part 'Switched off halfway'
+Check 'nothing left in Temp so far' (Wait-For { !(Temp-Left | Where-Object { $_ -notin $killed }) } 10) (@(Temp-Left | Where-Object { $_ -notin $killed }) -join ' ')
 [void](Quiet $Old); Stop-App; $before = Print $App
 $p = Start-Process $New -PassThru; [void](Wait-For { Test-Path "$App.new\REVIVE.exe" } 15); Stop-Process $p -Force; Start-Sleep 1
 $killed = @(Temp-Left)   # a setup that is switched off can't tidy up; every other one must
