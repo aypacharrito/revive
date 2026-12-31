@@ -35,7 +35,7 @@ static struct {
     volatile LONG answer, cancelled; Screen screen; Work *work; Work own; double shown; DWORD last; float scale;
     Look look; HFONT title, text, strong; HANDLE fonts[3]; HWND hot; wchar_t drive; unsigned long long needMb;
     Bitmap *quiet, *full; HDC dc; HBITMAP dib, oldDib; BYTE *bits; int w, h; ITaskbarList3 *task; UINT taskMsg; ULONG_PTR gdi; HICON big, small_;
-    IAccPropServices *acc; HANDLE lib;
+    IAccPropServices *acc; HANDLE lib; HWND focus;
 } U;
 
 // ---- the brand file: one "key=value" per line, made by make-brand.mjs
@@ -280,7 +280,8 @@ static LRESULT CALLBACK childProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, 
     case WM_SETCURSOR: if (h == U.main || h == U.other) { SetCursor(LoadCursor(0, IDC_HAND)); return 1; } break;
     case WM_MOUSEMOVE: if (U.hot != h && (h == U.main || h == U.other)) { U.hot = h; TRACKMOUSEEVENT t = { sizeof t, TME_LEAVE, h, 0 }; TrackMouseEvent(&t); InvalidateRect(U.wnd, 0, FALSE); } break;
     case WM_MOUSELEAVE: if (U.hot == h) { U.hot = 0; InvalidateRect(U.wnd, 0, FALSE); } break;
-    case WM_SETFOCUS: case WM_KILLFOCUS: case BM_SETSTATE: case WM_CAPTURECHANGED: {
+    case WM_SETFOCUS: U.focus = h; // fall through
+    case WM_KILLFOCUS: case BM_SETSTATE: case WM_CAPTURECHANGED: {
         LRESULT r = DefSubclassProc(h, m, w, l); InvalidateRect(U.wnd, 0, FALSE); if (m == BM_SETSTATE) UpdateWindow(U.wnd); return r; }
     }
     return DefSubclassProc(h, m, w, l);
@@ -321,7 +322,9 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_SCREEN: screen((Screen)w); return 0;
     case WM_GONE: DestroyWindow(h); return 0;
     case WM_DESTROY: PostQuitMessage(0); return 0;
-    case DM_GETDEFID: return U.screen == S_WORK || !shown(U.main) ? 0 : MAKELONG(ID_MAIN, DC_HASDEFID);
+    case WM_SETFOCUS: if (U.focus && shown(U.focus)) SetFocus(U.focus); return 0;   // back from another window: the same button again
+    // Enter presses the button that has the focus, and only that one.
+    case DM_GETDEFID: { HWND f = GetFocus(); return U.screen != S_WORK && (f == U.main || f == U.other) ? MAKELONG(GetDlgCtrlID(f), DC_HASDEFID) : 0; }
     }
     return DefWindowProcW(h, m, w, l);
 }
@@ -378,6 +381,7 @@ static DWORD WINAPI ui(void *x) {
     while (ok && GetMessageW(&m, 0, 0, 0) > 0) {
         if (m.message == WM_KEYDOWN) { bool nav = m.wParam == VK_TAB || (m.wParam >= VK_LEFT && m.wParam <= VK_DOWN); if (nav && !U.keyboard) { U.keyboard = true; InvalidateRect(U.wnd, 0, FALSE); } }
         else if (m.message == WM_LBUTTONDOWN || m.message == WM_NCLBUTTONDOWN) U.keyboard = false;
+        if (m.message == WM_KEYDOWN && m.wParam == VK_RETURN && (m.lParam & (1 << 30))) continue;   // Enter still held from opening the file
         if (!IsDialogMessageW(U.wnd, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
     }
     if (U.task) U.task->Release();

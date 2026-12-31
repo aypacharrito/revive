@@ -47,6 +47,7 @@ Check 'the app is open again' (Wait-For { App-Running } 15)
 Check 'saves the same' ((Print "$Data\saves") -eq $before)
 
 Part 'The app is left open'
+Start-Process $Exe; [void](Wait-For { (Get-Process REVIVE -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) } 20)
 $p = Start-Process $New -PassThru
 Check 'it asks first' (See 'Revive is open' 15) (Words); Shot-Window 'ask-close'
 Check 'Not now changes nothing' ((Press 'Not now') -and (Wait-For { $p.HasExited } 10) -and (App-Running) -and (Version) -eq $newerV) "exit $($p.ExitCode)"
@@ -92,7 +93,11 @@ Start-Process ($cmd[0].Trim('"')) $cmd[1]
 Check 'it asks in our window' (See 'Remove Revive?' 15) (Words); Shot-Window 'remove'
 Check 'Keep it is where Enter lands' ((Parts | Where-Object Focus).Name -eq 'Keep it') ((Parts | Where-Object Focus).Name)
 Key 0x0D; Start-Sleep 1; Check 'Enter keeps it' ((Test-Path $Exe) -and !(Setup-Window))
-Start-Process ($cmd[0].Trim('"')) $cmd[1]; [void](See 'Remove Revive?' 15); [void](Press 'Remove')
+if (!(Test-Path $Exe)) { [void](Quiet $New); Stop-App }
+Start-Process ($cmd[0].Trim('"')) $cmd[1]; [void](See 'Remove Revive?' 15); Key 0x09; $f = (Parts | Where-Object Focus).Name
+$other = Start-Process notepad -PassThru; [void](Wait-For { $other.Refresh(); $other.MainWindowHandle -ne 0 } 10); [void][N]::SetForegroundWindow($other.MainWindowHandle); Start-Sleep -Milliseconds 300; [void][N]::SetForegroundWindow((Setup-Window)); Start-Sleep -Milliseconds 300
+Check 'coming back from another window keeps the button' ($f -eq 'Remove' -and (Parts | Where-Object Focus).Name -eq $f) (Parts | Where-Object Focus).Name; Stop-Process $other -Force -ErrorAction SilentlyContinue
+Key 0x0D
 Check 'it says so' (See 'Revive is removed' 20) (Words); Shot-Window 'removed'; Check 'and closes by itself' (Wait-For { !(Setup-Window) } 8)
 Start-Sleep 1
 Check 'app, shortcuts and listing are gone' (!(Test-Path $App) -and !(Uninstall-Key) -and !(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\REVIVE.lnk") -and !(Test-Path "$env:LOCALAPPDATA\revive-desktop-updater"))

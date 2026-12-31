@@ -24,7 +24,7 @@ $script:Bad = 0; $script:Good = 0
 $App = Join-Path $env:LOCALAPPDATA 'Programs\revive-desktop'; $Exe = Join-Path $App 'REVIVE.exe'; $Data = Join-Path $env:APPDATA 'revive-desktop'
 $Shots = if ($env:SHOTS) { $env:SHOTS } else { Join-Path $env:TEMP 'shots' }; New-Item -ItemType Directory -Force $Shots | Out-Null
 function Check($name, $ok, $more = '') { if ($ok) { $script:Good++; Write-Host "PASS  $name  $more" } else { $script:Bad++; Write-Host "FAIL  $name  $more"; Shot ("fail-" + ($name -replace '[^a-zA-Z0-9]+','-')) } }
-function Done { Write-Host "`n$script:Good passed, $script:Bad failed"; if ($script:Bad) { exit 1 } }
+function Done { Write-Host "`n$script:Good passed, $script:Bad failed"; if ($script:Bad) { exit 1 }; exit 0 }
 function Wait-For([scriptblock]$what, $seconds = 20) { $t = [Diagnostics.Stopwatch]::StartNew(); while ($t.Elapsed.TotalSeconds -lt $seconds) { $v = & $what; if ($v) { return $v }; Start-Sleep -Milliseconds 20 }; return $null }
 function Setup-Window { $h = [N]::FindWindow('AppSetupWindow', [NullString]::Value); if ($h -ne [IntPtr]::Zero -and [N]::IsWindowVisible($h)) { return $h } }
 # uia.exe asks Windows the way Narrator does. PowerShell's own reader calls every control a "Pane".
