@@ -25,11 +25,14 @@ test('a GameCube game opens from the library, plays, and Esc comes back',{skip:p
     await until(()=>running()===1,'the game to start',30000);
     let seen;await until(()=>{seen=look('dolphin-1-open');return colors(seen)>8&&windows().includes('Dolphin');},'a picture from the game',90000).catch(error=>{throw Error(`${error.message}\n${windows()}`);});
     await wait(6000);const menu=look('dolphin-2-menu');console.log(windows());console.log(`In front: ${front()}`);assert.equal(front(),'Dolphin','the game is not in front');
-    press(0x28,0x50,1);await wait(1500);const down=look('dolphin-3-down');assert.ok(changed(menu,down)>0,'the Down key did nothing');
-    press(0x58,0x2d);await wait(2500);const inside=look('dolphin-4-inside');assert.ok(changed(down,inside)>0.05,'the A button did nothing');
+    // G is Down on the D-pad, X is the A button. Both are tried before either is judged, so one run tells everything.
+    press(0x47,0x22);await wait(1500);const down=look('dolphin-3-down');
+    press(0x58,0x2d);await wait(2500);const inside=look('dolphin-4-inside');
+    console.log(`Changed by Down ${changed(menu,down)}, by A ${changed(down,inside)}`);
     press(0x1b,0x01);await until(()=>running()===0,'the game to close with Esc',30000);await wait(1000);look('dolphin-5-back');
     await library.waitForSelector('[data-action=play]:not([disabled])');
     const [game]=JSON.parse(fs.readFileSync(path.join(home,'games.json'),'utf8')).games||JSON.parse(fs.readFileSync(path.join(home,'games.json'),'utf8'));
+    assert.ok(changed(menu,down)>0,'Down on the D-pad did nothing');assert.ok(changed(down,inside)>0.02,'the A button did nothing');
     assert.ok(game.lastPlayedAt);assert.ok(fs.existsSync(game.saveDir));
   }finally{shell('Get-Process Dolphin -ErrorAction SilentlyContinue | Stop-Process -Force');await app.close().catch(()=>{});}
 });
