@@ -84,10 +84,9 @@ function createPlayerHost({ saveRoot, preferences, onStart, onStop, retroarch = 
         event.preventDefault();
         if (closing) return;
         // The game hands over its last save first. If it does not answer, it closes anyway with the save from a moment ago.
-        const giveUp = why => () => { if (process.env.REVIVE_TRACE) process.stderr.write(`TRACE close gave up: ${why}\n`); end(); };
-        closing = setTimeout(giveUp('no answer'), flushLimit);
+        closing = setTimeout(() => end(), flushLimit);
         // Once it answers, a slow disk gets more time.
-        item.flushing = () => { clearTimeout(closing); closing = setTimeout(giveUp('slow save'), saveLimit); };
+        item.flushing = () => { clearTimeout(closing); closing = setTimeout(() => end(), saveLimit); };
         window.webContents.send('player:flush');
       });
       window.webContents.on('render-process-gone', () => end(Error(`${game.title} closed by itself. Your last save is safe.`)));

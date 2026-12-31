@@ -1,4 +1,6 @@
-name: Publish REVIVE Windows preview EXE
+# Every change that reaches main goes out as a normal release, so installed copies update themselves.
+# Nothing is published unless the tests and the finished app pass here first.
+name: Release REVIVE for Windows
 on:
   workflow_dispatch:
   push:
@@ -30,6 +32,11 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run dist:win
+      - name: Test the built app
+        working-directory: desktop
+        run: npm run test:app
+        env:
+          REVIVE_APP: ${{ github.workspace }}\desktop\dist\win-unpacked\REVIVE.exe
       - name: Verify installer and calculate checksum
         shell: pwsh
         run: |
@@ -49,12 +56,18 @@ jobs:
             desktop/dist/REVIVE-Setup-*.exe
             desktop/dist/REVIVE-Setup-*.exe.sha256
           retention-days: 30
-      - name: Publish download on GitHub Releases
+      - name: Publish the release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version=(Get-Content desktop/package.json | ConvertFrom-Json).version
-          $tag="v$version-preview.${{ github.run_number }}"
-          $exe=(Get-ChildItem 'desktop/dist/REVIVE-Setup-*.exe' -File | Select-Object -First 1).FullName
-          gh release create $tag $exe "$exe.sha256" --target "${{ github.sha }}" --prerelease --title "REVIVE $version Windows Preview (${{ github.run_number }})" --notes "Unsigned Windows test installer. Windows SmartScreen may warn. This preview is not a signed automatic-update release; test before sharing."
+          $tag="v$version"
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) { Write-Host "$tag is already out. Raise the version in desktop/package.json to release again."; exit 0 }
+          $exe="desktop/dist/REVIVE-Setup-$version.exe"
+          # Installed copies read latest.yml to find the new version and its fingerprint.
+          $files=@($exe, "$exe.sha256", "$exe.blockmap", 'desktop/dist/latest.yml')
+          foreach ($file in $files) { if (!(Test-Path $file)) { throw "$file is missing" } }
+          if (!(Select-String -Path 'desktop/dist/latest.yml' -Pattern "^version: $([regex]::Escape($version))$" -Quiet)) { throw 'latest.yml is for another version' }
+          gh release create $tag @files --target "${{ github.sha }}" --latest --title "REVIVE $version" --notes "Installed copies update themselves. For a first install, download REVIVE-Setup-$version.exe. It is not signed yet, so Windows may show a warning."

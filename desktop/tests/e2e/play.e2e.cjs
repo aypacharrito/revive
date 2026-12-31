@@ -18,7 +18,7 @@ test('Get, Play, make progress, go back, Play: the same spot is there',async()=>
   const home=profile();let run=await launch(home);
   try{
     let game=await start(run);await wait(600);const title=await picture(run.app,'1-title');
-    await board(game);const played=await picture(run.app,'2-played');assert.ok(!played.equals(title),'the keys changed nothing');
+    await board(game);const played=await picture(run.app,'2-played');assert.ok(new Set(played).size>2,'the picture is empty');assert.ok(!played.equals(title),'the keys changed nothing');
     await game.keyboard.press('Escape');await game.waitForSelector('#menu:not([hidden])');await wait(200);await picture(run.app,'3-menu');
     await game.click('#exit');await back(run.app,run.library);
     const [entry]=await games(run.library);assert.ok(entry.minutes>0);assert.ok(entry.lastPlayedAt);assert.ok(fs.existsSync(path.join(entry.saveDir,'resume.json')));

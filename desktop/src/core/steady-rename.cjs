@@ -8,7 +8,6 @@ function steadyRename(from, to, { rename = fs.renameSync, limit = 1500 } = {}) {
     try { return rename(from, to); }
     catch (error) {
       if (!['EPERM', 'EACCES', 'EBUSY'].includes(error.code) || waited >= limit) throw error;
-      if (process.env.REVIVE_TRACE) process.stderr.write(`TRACE rename ${error.code} after ${waited} ms\n`);
       nap(step); waited += step;
     }
   }
