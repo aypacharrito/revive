@@ -69,7 +69,16 @@ function renderSheet(){
 }
 function closeSheet(){s.props=null;s.report=null;renderSheet();$('#content [data-action=properties]')?.focus({preventScroll:true});}
 const TOP={library:['game','catalog']};
+/** While a button is held down the page waits, or the button would be swapped for a new one and the click would be lost. */
+let pressed=false,waiting=null;
+addEventListener('pointerdown',()=>{pressed=true;},true);
+const letGo=()=>setTimeout(()=>{pressed=false;const next=waiting;waiting=null;if(next)render(next);});
+addEventListener('pointerup',letGo,true);addEventListener('pointercancel',letGo,true);
+// Only when the whole window loses focus: pressing a button also takes focus from the one before it.
+addEventListener('blur',letGo);
+addEventListener('click',()=>{pressed=false;},true);
 function render({retainScroll=false}={}){
+ if(pressed){waiting={retainScroll:retainScroll&&(waiting?.retainScroll??true)};return;}
  const content=$('#content'),scroll=content.scrollTop;
  document.querySelectorAll('.topbar .navlink').forEach(el=>{const on=el.dataset.view===s.view||(TOP[el.dataset.view]||[]).includes(s.view);el.classList.toggle('active',on);if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
  $('#app').classList.toggle('with-shelf',['library','game','catalog'].includes(s.view));
