@@ -1,5 +1,5 @@
 'use strict';
-/** Game Boy, Game Boy Color and Game Boy Advance play inside REVIVE. Other consoles use an emulator installed on this PC. REVIVE never ships console files. */
+/** Game Boy, Game Boy Color, Game Boy Advance and NES play inside REVIVE. Other consoles use an emulator installed on this PC. REVIVE never ships console files. */
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -18,7 +18,7 @@ const SYSTEMS = Object.freeze({
   gb:{label:'Game Boy',engine:'builtin',ext:['gb','zip']},
   gbc:{label:'Game Boy Color',engine:'builtin',ext:['gbc','zip']},
   gba:{label:'Game Boy Advance',engine:'builtin',ext:['gba','zip']},
-  nes:{label:'NES',engine:'retroarch',ext:['nes']},
+  nes:{label:'NES',engine:'builtin',ext:['nes','zip']},
   snes:{label:'Super Nintendo',engine:'retroarch',ext:['sfc','smc']},
   genesis:{label:'Sega Genesis',engine:'retroarch',ext:['md','gen','bin']},
   n64:{label:'Nintendo 64',engine:'retroarch',ext:['n64','z64','v64']},
@@ -51,14 +51,14 @@ function platformOf(file){
 }
 const CONSOLE_ENDINGS=Object.freeze([...new Set(Object.values(SYSTEMS).flatMap(system=>system.ext))].filter(ext=>ext==='zip'||DISC_ENDINGS.has(ext)||platformOf(`game.${ext}`)));
 function importConsoleGame(file,platform,games){
-  // Any of the three Game Boy buttons takes any Game Boy file.
+  // Any of the built-in buttons takes any built-in game.
   if(SYSTEMS[platform]?.engine==='builtin'&&typeof file==='string'){const own=platformOf(file);if(SYSTEMS[own]?.engine==='builtin')platform=own;}
   else if(typeof file==='string'&&DISC_ENDINGS.has(path.extname(file).slice(1).toLowerCase())){
     const disc=discKind(file);if(disc)platform=disc;
     else if(SYSTEMS[platform]?.engine==='dolphin'&&fs.existsSync(file))throw Error('This file is damaged or is not a GameCube or Wii game.');
   }
   const real=validateContent(file,platform);
-  // The file itself says which Game Boy it is for, whatever its name or the button pressed.
+  // The file itself says which console it is for, whatever its name or the button pressed.
   if(SYSTEMS[platform].engine==='builtin')platform=readGame(real).kind;
   const system=SYSTEMS[platform];
   const found=games.find(g=>g.kind==='emulated'&&g.platform===platform&&g.exe.toLowerCase()===real.toLowerCase());

@@ -73,7 +73,7 @@ function oldSavePlaces(gameFile, retroarchExe) {
   const name = path.basename(gameFile, path.extname(gameFile)), beside = path.dirname(gameFile), places = [];
   for (const folder of [beside, ...(retroarchExe ? [path.join(path.dirname(retroarchExe), 'saves')] : [])]) {
     places.push(path.join(folder, `${name}.srm`), path.join(folder, `${name}.sav`));
-    if (folder !== beside) for (const core of ['mGBA', 'Gambatte', 'VBA-M', 'VBA Next', 'gpSP', 'SameBoy', 'TGB Dual']) places.push(path.join(folder, core, `${name}.srm`));
+    if (folder !== beside) for (const core of ['mGBA', 'Gambatte', 'VBA-M', 'VBA Next', 'gpSP', 'SameBoy', 'TGB Dual', 'FCEUmm', 'Nestopia', 'Mesen', 'QuickNES']) places.push(path.join(folder, core, `${name}.srm`));
   }
   return places;
 }
