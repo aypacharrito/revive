@@ -11,7 +11,7 @@ const LIBRETRO = Object.freeze({
   nes: 'Nintendo - Nintendo Entertainment System', snes: 'Nintendo - Super Nintendo Entertainment System',
   genesis: 'Sega - Mega Drive - Genesis', n64: 'Nintendo - Nintendo 64', ps1: 'Sony - PlayStation',
   ps2: 'Sony - PlayStation 2', ps3: 'Sony - PlayStation 3', xbox: 'Microsoft - Xbox',
-  gamecube: 'Nintendo - GameCube', wii: 'Nintendo - Wii'
+  gamecube: 'Nintendo - GameCube', wii: 'Nintendo - Wii', psp: 'Sony - PlayStation Portable'
 });
 const REGIONS = ['(USA)', '(USA, Europe)', '(World)'];
 const IMAGE_HOSTS = /(?:^|\.)(?:steamstatic\.com|gog-statics\.com|gog\.com|libretro\.com|wikimedia\.org)$/i;
@@ -21,7 +21,7 @@ const EDITION = /\b(?:the )?(?:complete|definitive|deluxe|ultimate|enhanced|rema
 const ROMAN = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10', xi: '11', xii: '12', xiii: '13', xiv: '14', xv: '15', xvi: '16' };
 
 const clean = text => String(text || '')
-  .replace(/\.(?:exe|iso|chd|cue|zip|7z|bin|rvz|wbfs)$/i, '').replace(/[([{][^)\]}]*[)\]}]/g, ' ')
+  .replace(/\.(?:exe|iso|chd|cue|zip|7z|bin|rvz|wbfs|cso|pbp)$/i, '').replace(/[([{][^)\]}]*[)\]}]/g, ' ')
   .replace(/[_.]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(NOISE, ' ')
   .replace(/\s+/g, ' ').replace(/^[\s-]+|[\s-]+$/g, '');
 const key = (text, loose = false) => {

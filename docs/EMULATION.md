@@ -22,12 +22,34 @@ Game Boy, Game Boy Color and Game Boy Advance games open inside REVIVE. Nothing 
 
 ## GameCube and Wii, built in since 1.8.0
 
-- **Emulator:** the official Dolphin 2606a for Windows, unchanged, GPL-2.0-or-later. `desktop/scripts/get-dolphin.mjs` downloads it when the app is built and checks its SHA-256. It is a separate program inside `resources/engines/dolphin`.
+- **Emulator:** the official Dolphin 2606a for Windows, unchanged, GPL-2.0-or-later. `desktop/scripts/get-emulators.mjs` downloads it when the app is built and checks its SHA-256. It is a separate program inside `resources/engines/dolphin`.
 - **Start:** `src/core/dolphin.cjs` opens it straight into the game, full screen, without its own window, questions, statistics or updates. Esc stops the game.
 - **Files:** `src/core/discs.cjs` reads the console from the disc itself, so nobody has to choose.
 - **Saves:** each game has its own folder in the app's `saves` folder, named after the disc's contents. Only the memory card or Wii save part goes into backups and the cloud.
 - **Controls:** player one has the keyboard and the first controller together. Players two to four use controllers. A Wii Remote is not set up yet.
 - **Test:** `tests/e2e/dolphin.e2e.cjs` plays the free 240p Test Suite on the real Windows screen, with real key presses.
+
+## PSP, built in since 1.13.0
+
+- **Emulator:** the official PPSSPP 2.0.2 for Windows, unchanged, GPL-2.0-or-later, in `resources/engines/ppsspp`. It needs no files from a console.
+- **Start:** `src/core/ppsspp.cjs` gives each game its own memory stick folder. Esc, or Start and Back together on a controller, leaves the game.
+- **Files:** iso, cso and pbp say inside that they are PSP games. A chd does not, so that one is added from the Consoles page.
+- **Saves:** only the game's `PSP/SAVEDATA` folder goes into backups and the cloud.
+- **Test:** `tests/e2e/psp.e2e.cjs` plays our own small game (`tests/psp-test`, CC0), saves in it, closes it and opens it again. `make-iso.py` builds its disc.
+
+## Picture settings, chosen by REVIVE
+
+`src/core/graphics.cjs` reads the graphics card, its memory and the screen's height each time a game starts, and passes the choice to the emulator. Nothing is stored, so another PC gets its own.
+
+| Card | GameCube and Wii, at most | PSP, at most |
+| --- | --- | --- |
+| Its own card, 6 GB or more | 6 times the console | 10 times |
+| Its own card, 3 GB or more, or unknown memory | 4 times | 8 times |
+| Inside the processor, or very small | 2 times | 4 times |
+| No real card | the console's own size | the console's own size |
+
+It never goes past what the screen can show. With two cards in a PC, REVIVE asks Windows for the strong one through the same per-program setting Windows has, unless the person already chose.
+These limits are careful guesses from the cards' classes, not measurements of each game.
 
 The rest of this page is about the consoles that still use an emulator installed on the PC.
 
@@ -37,8 +59,8 @@ The rest of this page is about the consoles that still use an emulator installed
 - Explicit platform and file-extension allowlists; no arbitrary shell command template and no shell execution. Separate binary-picker and RetroArch core-picker are user initiated.
 - Launch arguments are assembled from approved adapters and passed as argument arrays to `spawn(..., {shell:false})`.
 - One unified REVIVE library for PC and console games, with artwork, favorites, playtime, save directory linking and optional WebDAV backups.
-- The Consoles page reflects missing engine/core files; GPU vendor identification is informational. Select graphics settings in each emulator, with Automatic as the initial default.
-- 13 systems: 6 built in, 7 through 5 separate emulators that are not bundled.
+- The Consoles page reflects missing engine/core files; the graphics card's name is shown there.
+- 14 systems: 7 built in, 7 through 5 separate emulators that are not bundled.
 
 ## Engine mapping (official sources)
 

@@ -2,7 +2,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
 test('Consoles screen wires real import and configure actions',async()=>{
   const {consolesView}=await import('../ui/views/consoles.mjs');
-  const html=consolesView({emulators:{engines:[{id:'retroarch',label:'RetroArch',description:'Core required',url:'https://www.retroarch.com/',configured:true,path:'C:\\retroarch.exe',systems:[{id:'gba',label:'Game Boy Advance',coreConfigured:false}]}]},gpu:{vendor:'NVIDIA',name:'Test',note:'Automatic'}});
+  const html=consolesView({emulators:{engines:[{id:'retroarch',label:'RetroArch',description:'Core required',url:'https://www.retroarch.com/',configured:true,path:'C:\\retroarch.exe',systems:[{id:'gba',label:'Game Boy Advance',coreConfigured:false}]}]},gpu:{name:'NVIDIA Test',power:3}});
   assert.match(html,/data-action="emulator-config"/);assert.match(html,/data-action="emulator-core"/);assert.match(html,/data-action="console-import"/);assert.match(html,/Nintendo Switch/);assert.match(html,/NVIDIA/);
 });
 test('windows source package separates GitHub importer from application startup',()=>{

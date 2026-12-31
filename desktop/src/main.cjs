@@ -15,13 +15,14 @@ const { validateDownload } = require('./core/verified-download.cjs');
 const { createDownloadManager } = require('./core/download-jobs.cjs');
 const { collectCode } = require('./core/source-review.cjs');
 const { networkReadiness } = require('./core/network.cjs');
-const { ENGINES, SYSTEMS, CONSOLE_ENDINGS, platformOf, importConsoleGame, buildLaunch, status: emulatorStatus, gpuGuidance } = require('./core/consoles.cjs');
+const { ENGINES, SYSTEMS, CONSOLE_ENDINGS, platformOf, importConsoleGame, buildLaunch, status: emulatorStatus } = require('./core/consoles.cjs');
 const { shelf: freeShelf, addFreeGame } = require('./core/free-games.cjs');
 const { createPlayerHost, registerScheme } = require('./player.cjs');
 const { createMyCloud, createAsk } = require('./core/my-cloud.cjs');
 const { createCloudLibrary } = require('./core/cloud-library.cjs');
 const { readGame } = require('./core/roms.cjs');
-const dolphin = require('./core/dolphin.cjs');
+const OWN = { dolphin: require('./core/dolphin.cjs'), ppsspp: require('./core/ppsspp.cjs') };
+const graphics = require('./core/graphics.cjs');
 const { SMALLEST, fitPlace, readPlace, keepPlace, createCrashGuard, overall } = require('./core/window-place.cjs');
 const { createUpdateService } = require('./update-service.cjs');
 const social = require('./core/social.cjs');
@@ -182,9 +183,12 @@ async function signedInFeed() {
   const answer = await fetch(`${url}latest.yml`, { headers: { Authorization: `Bearer ${session.access_token}` }, redirect: 'manual', signal: AbortSignal.timeout(9000) });
   return answer.status === 302 ? { url, token: session.access_token } : null;
 }
-/** The GameCube and Wii emulator that came with REVIVE, or nothing in a copy built without it. */
-const ownDolphin = () => dolphin.dolphinIn(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..'));
-const playsWithOwnDolphin = game => game.kind === 'emulated' && SYSTEMS[game.platform]?.engine === 'dolphin' && !!ownDolphin();
+/** The emulators that came with REVIVE. A copy built without one asks for an installed one instead. */
+const ownProgram = id => OWN[id]?.programIn(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..')) || null;
+/** The built-in emulator that plays this game, or nothing. */
+const ownFor = game => { const id = game.kind === 'emulated' && SYSTEMS[game.platform]?.engine, exe = id && ownProgram(id); return exe ? { ...OWN[id], exe } : null; };
+/** What this PC can show, read again each time: the card and the screen may not be the same as yesterday. */
+const lookAtPc = () => { const { size, scaleFactor } = screen.getPrimaryDisplay(); return graphics.look({ gpuInfo: () => app.getGPUInfo('basic'), height: Math.round(size.height * scaleFactor) }); };
 const discSaves = () => path.join(app.getPath('userData'), 'saves');
 function startCloud() {
   const shared = sharedFolders();
@@ -193,7 +197,7 @@ function startCloud() {
     account: signedInAs, games: listGames, write: list => writeLibrary(resolveFiles().library, list), shared,
     gamesFolder: path.join(app.getPath('home'), 'Revive Games'), backups: resolveFiles().backups, running: id => runningGames.has(id),
     // A built-in game always keeps its save in the same place, even before it was ever opened on this PC.
-    saveDirOf: game => { if (playsWithOwnDolphin(game)) { try { return dolphin.savesOf(discSaves(), game); } catch { return game.saveDir; } } if (SYSTEMS[game.platform]?.engine !== 'builtin') return game.saveDir; try { return player.saveFolder(readGame(game.exe).print); } catch { return game.saveDir; } },
+    saveDirOf: game => { const own = ownFor(game); if (own) { try { return own.savesOf(discSaves(), game); } catch { return game.saveDir; } } if (SYSTEMS[game.platform]?.engine !== 'builtin') return game.saveDir; try { return player.saveFolder(readGame(game.exe).print); } catch { return game.saveDir; } },
     emit: state => stateEvent('mine:changed', state), changed: () => { stateEvent('library:changed'); covers?.run(); }
   });
 }
@@ -270,20 +274,15 @@ function register() {
   handle('social:respond',async(_e,id,accept)=>{const {config,session}=await socialAuth();return social.respond(config,session.access_token,id,accept);});
   handle('social:messages',async(_e,friendId)=>{const {config,session}=await socialAuth();return social.messages(config,session.access_token,session.user.id,friendId);});
   handle('social:send',async(_e,friendId,body)=>{const {config,session}=await socialAuth();return social.send(config,session.access_token,session.user.id,friendId,body);});
-  handle('library:list', () => listGames().map(game => ({ ...game, available: fs.existsSync(game.exe), platformLabel: SYSTEMS[game.platform]?.label || null, builtin: SYSTEMS[game.platform]?.engine === 'builtin', bundled: playsWithOwnDolphin(game) })));
+  handle('library:list', () => listGames().map(game => ({ ...game, available: fs.existsSync(game.exe), platformLabel: SYSTEMS[game.platform]?.label || null, builtin: SYSTEMS[game.platform]?.engine === 'builtin', bundled: !!ownFor(game) })));
   handle('free:list', () => freeShelf(listGames()));
   handle('free:add', (_e, id) => {
     const result = addFreeGame(id, resolveFiles().freeGames, listGames());
     if (!result.existed) { writeLibrary(resolveFiles().library, result.games); covers.run(); }
     return result.game;
   });
-  handle('emulation:status',()=>({engines:emulatorStatus(settings(),undefined,ownDolphin()?['dolphin']:[]),systems:SYSTEMS}));
-  handle('emulation:gpu',async()=>{
-    try {const data=await app.getGPUInfo('basic');
-      const device=(data?.gpuDevice||[]).find(d=>[0x10de,0x1002,0x8086].includes(d.vendorId))||data?.gpuDevice?.[0]||{};
-      return {name:device.deviceString||'',...gpuGuidance(device)};
-    }catch{return gpuGuidance({});}
-  });
+  handle('emulation:status',()=>({engines:emulatorStatus(settings(),undefined,Object.keys(OWN).filter(ownProgram)),systems:SYSTEMS}));
+  handle('emulation:gpu', async () => { const pc = await lookAtPc(); return { name: graphics.nameOf(pc.card), power: pc.power }; });
   handle('emulation:chooseEngine',async(_e,id)=>{
     if(!Object.hasOwn(ENGINES,id))throw Error('Invalid emulator engine.');
     const chosen=await dialog.showOpenDialog(win,{title:`Select your installed ${ENGINES[id].label} executable`,properties:['openFile'],filters:[{name:'Windows application',extensions:['exe']}]});
@@ -379,15 +378,17 @@ function register() {
     if (game.away) throw Error('This game is in your cloud. Get it back first.');
     if (mine.busy(id)) throw Error('This game is still moving. Wait or pause it first.');
     if (!fs.existsSync(game.exe)) throw new Error('Game file missing. Please import again.');
-    let launch;
-    if (playsWithOwnDolphin(game)) {
-      launch = dolphin.launchWith(ownDolphin(), dolphin.prepare(discSaves(), game), game);
-      setGame(id, { saveDir: dolphin.savesOf(discSaves(), game) });
-    } else launch = game.kind === 'emulated' ? buildLaunch(game, settings()) : { command: game.exe, args: [], cwd: path.dirname(game.exe) };
+    const own = ownFor(game);
+    let launch = own ? null : game.kind === 'emulated' ? buildLaunch(game, settings()) : { command: game.exe, args: [], cwd: path.dirname(game.exe) };
     runningGames.add(id);
     stateEvent('game:session', { id, status: 'starting' });
     const notStarted = error => { runningGames.delete(id); stateEvent('game:session', { id, status: 'failed' }); throw error; };
-    if (launch.builtin) return player.play(game).catch(notStarted);
+    if (launch?.builtin) return player.play(game).catch(notStarted);
+    try {
+      const pc = await lookAtPc();
+      if (own) { launch = own.launchWith(own.exe, own.prepare(discSaves(), game, pc), game, pc); setGame(id, { saveDir: own.savesOf(discSaves(), game) }); }
+      if (pc.several) await graphics.useStrongCard(launch.command);
+    } catch (error) { notStarted(error); }
     const started = Date.now();
     const child = spawn(launch.command, launch.args, { cwd: launch.cwd, shell: false, windowsHide: false, stdio: 'ignore' });
     await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); }).catch(notStarted);
@@ -396,7 +397,7 @@ function register() {
     return true;
   });
   handle('save:chooseDirectory', async (_e, id) => {
-    if (SYSTEMS[selectedGame(id).platform]?.engine === 'builtin' || playsWithOwnDolphin(selectedGame(id))) throw Error('This game saves by itself.');
+    if (SYSTEMS[selectedGame(id).platform]?.engine === 'builtin' || ownFor(selectedGame(id))) throw Error('This game saves by itself.');
     const choice = await dialog.showOpenDialog(win, { title: 'Select this game’s save data directory', properties: ['openDirectory'] });
     if (choice.canceled) return null;
     return setGame(id, { saveDir: fs.realpathSync(choice.filePaths[0]) });
@@ -482,7 +483,7 @@ if (primaryInstance) app.whenReady().then(() => {
     if (!win.isDestroyed()) win.webContents.reload();
   });
   win.webContents.setWindowOpenHandler(({url})=>{
-    try{const parsed=new URL(url);if(parsed.protocol==='https:'&&['www.nexusmods.com','www.xbox.com','steamdb.info','www.retroarch.com','retroarch.com','www.duckstation.org','duckstation.org','pcsx2.net','www.pcsx2.net','rpcs3.net','www.rpcs3.net','xemu.app','www.xemu.app','dolphin-emu.org','www.dolphin-emu.org','buy.stripe.com','donate.stripe.com','github.com','mgba.io'].includes(parsed.hostname))shell.openExternal(url);}catch{}
+    try{const parsed=new URL(url);if(parsed.protocol==='https:'&&['www.nexusmods.com','www.xbox.com','steamdb.info','www.retroarch.com','retroarch.com','www.duckstation.org','duckstation.org','pcsx2.net','www.pcsx2.net','rpcs3.net','www.rpcs3.net','xemu.app','www.xemu.app','dolphin-emu.org','www.dolphin-emu.org','buy.stripe.com','donate.stripe.com','github.com','mgba.io','www.ppsspp.org'].includes(parsed.hostname))shell.openExternal(url);}catch{}
     return {action:'deny'};
   });
   win.webContents.on('will-navigate',(event)=>event.preventDefault());
