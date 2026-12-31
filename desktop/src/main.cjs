@@ -449,7 +449,7 @@ if (primaryInstance) app.whenReady().then(() => {
   });
   startCloud();
   register();
-  const titleBar = () => nativeTheme.shouldUseDarkColors ? {color:'#111a30',symbolColor:'#f4f6fb',height:42} : {color:'#edf2fb',symbolColor:'#0f1930',height:42};
+  const titleBar = () => nativeTheme.shouldUseDarkColors ? {color:'#0c1325',symbolColor:'#f4f6fb',height:55} : {color:'#e0e8f6',symbolColor:'#0f1930',height:55};
   nativeTheme.on('updated', () => { if (win && !win.isDestroyed() && process.platform !== 'darwin') win.setTitleBarOverlay(titleBar()); });
   win = new BrowserWindow({ width: 1440, height: 900, minWidth: 960, minHeight: 650, backgroundColor: nativeTheme.shouldUseDarkColors ? '#111a30' : '#edf2fb', title: 'REVIVE', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: titleBar(), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   win.webContents.setWindowOpenHandler(({url})=>{
@@ -463,6 +463,8 @@ if (primaryInstance) app.whenReady().then(() => {
 // A game that is open saves before Revive leaves.
 app.on('before-quit', event => {
   leaving = true;
+  // The page and the sorting someone chose a second ago are kept too.
+  if (win && !win.isDestroyed()) win.webContents.session.flushStorageData();
   if (!player?.count()) return;
   event.preventDefault();
   player.closeAll().then(() => app.quit());

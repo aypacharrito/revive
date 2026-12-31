@@ -12,12 +12,14 @@ async function until(check, what, limit = 20000) {
   const end = Date.now() + limit;
   for (;;) { const value = await check(); if (value) return value; if (Date.now() > end) throw Error(`Waited too long for: ${what}`); await wait(50); }
 }
-async function launch(profile, args = []) {
+async function launch(profile, args = [], { opening = false } = {}) {
   const { NODE_OPTIONS, ELECTRON_RUN_AS_NODE, ...env } = process.env;
   const soft = process.platform === 'linux' ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
   const app = await _electron.launch({ executablePath: process.env.REVIVE_APP || require('electron'), args: [...(process.env.REVIVE_APP ? [] : [DESKTOP]), `--user-data-dir=${profile}`, ...soft, ...args], env });
   const library = await app.firstWindow();
-  await library.waitForSelector('.page-title');
+  if (opening) return { app, library };
+  await library.waitForSelector('#content > *');
+  await library.waitForSelector('#opening', { state: 'detached' });
   return { app, library };
 }
 const gameWindow = app => until(() => app.windows().find(page => page.url().startsWith('revive-play:')), 'the game window');
