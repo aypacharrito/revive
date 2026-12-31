@@ -51,6 +51,8 @@ export async function openNes({ canvas, game, onSave, onCrash }) {
     pause() { running = false; sound?.pause(); }, resume,
     restart() { save = readSave(); running = false; nes.loadROM(rom); useSave(); resume(); },
     volume: value => sound?.volume(value),
+    mark: () => nes.crashed ? null : new TextEncoder().encode(JSON.stringify(nes)),
+    goTo(spot) { nes.fromJSON(JSON.parse(new TextDecoder().decode(spot))); return true; },
     keep: () => ({ save: readSave(), spot: nes.crashed ? null : new TextEncoder().encode(JSON.stringify(nes)) })
   };
 }

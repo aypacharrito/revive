@@ -13,6 +13,7 @@ button{display:flex;align-items:center;justify-content:space-between;width:100%;
 button:hover{background:#273659}
 button:focus{outline:none;background:#684eae;color:#fff}
 button:active{opacity:.6}
+button:disabled{color:#7f8cab;background:none;cursor:default}
 button[aria-pressed]::after{content:"Off";font-weight:400;color:#b4bfd6}
 button[aria-pressed=true]::after{content:"On"}
 button:focus::after{color:#fff}
