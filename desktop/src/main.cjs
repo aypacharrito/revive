@@ -174,6 +174,12 @@ function inspectAsync(game) {
 /** Folders that hold many things. A game found loose in one is never taken whole. */
 const sharedFolders = () => [...['home', 'desktop', 'documents', 'downloads', 'appData', 'userData', 'temp'].map(name => app.getPath(name)), ...['ProgramFiles', 'ProgramFiles(x86)', 'ProgramData', 'SystemRoot', 'PUBLIC', 'LOCALAPPDATA'].map(name => process.env[name])].filter(Boolean);
 const signedInAs = () => { try { return settings().socialSession ? currentSocialSession().user.id : null; } catch { return null; } };
+/** Where this account's updates are, once the site has said that it may have them. */
+async function signedInFeed() {
+  const { session } = await socialAuth(), url = `${catalogOrigin(settings().catalogUrl || DEFAULT_ORIGIN)}/api/release/`;
+  const answer = await fetch(`${url}latest.yml`, { headers: { Authorization: `Bearer ${session.access_token}` }, redirect: 'manual', signal: AbortSignal.timeout(9000) });
+  return answer.status === 302 ? { url, token: session.access_token } : null;
+}
 /** The GameCube and Wii emulator that came with REVIVE, or nothing in a copy built without it. */
 const ownDolphin = () => dolphin.dolphinIn(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..'));
 const playsWithOwnDolphin = game => game.kind === 'emulated' && SYSTEMS[game.platform]?.engine === 'dolphin' && !!ownDolphin();
@@ -242,7 +248,7 @@ function register() {
     const r=await social.signIn(await socialConfig(),email,password);
     if(!r?.access_token || !r?.user?.id)throw Error('Sign in did not return a valid account. Verify your email.');
     saveSocialSession({access_token:r.access_token,refresh_token:r.refresh_token,user:r.user,expiresAt:Date.now()+r.expires_in*1000});
-    mine.refresh().catch(()=>{});
+    mine.refresh().catch(()=>{});void updates.check();
     return {id:r.user.id,email:r.user.email};
   });
   handle('social:signout',()=>{
@@ -442,7 +448,7 @@ if (primaryInstance) app.whenReady().then(() => {
       return validateDownload(item, { allowSignedR2: true });
     }
   });
-  updates = createUpdateService({ app, sessions:gameSessions, emit: state => stateEvent('updates:state', state) });
+  updates = createUpdateService({ app, sessions:gameSessions, signedInFeed, emit: state => stateEvent('updates:state', state) });
   covers = createCoverService({ list: listGames, update: setGame, root: () => resolveFiles().artwork, changed: () => stateEvent('library:changed') });
   const starts = new Map();
   player = createPlayerHost({

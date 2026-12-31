@@ -2,15 +2,13 @@
 // Everything lives under private/<account>/<game>/. A game is cut into parts named after their contents, so an upload
 // that stopped goes on where it left off, and only the account that is signed in can ever be given a link.
 import {ID_PATTERN} from './presence.mjs';
+import {fail,named} from './account.mjs';
 export const PART_LIMIT=64*1024*1024,ROOT='private/',MAX_PARTS=8000,LINK_SECONDS=3600;
 const HASH=/^[0-9a-f]{64}$/,MD5=/^[0-9a-f]{32}$/,SAVES_KEPT=5;
-export const fail=(status,message)=>Object.assign(Error(message),{status});
+export {fail};
 export function limitBytes(env=process.env){const gb=Number(env.PRIVATE_CLOUD_GB??100);return Number.isFinite(gb)&&gb>0?gb*1e9:0;}
 /** Storage is paid for by the owner, so only the accounts named on the server may use it. */
-export function allowed(user,env=process.env){
- const names=String(env.PRIVATE_CLOUD_ACCOUNTS||'').split(',').map(item=>item.trim().toLowerCase()).filter(Boolean);
- return names.includes(user.id.toLowerCase())||Boolean(user.email&&user.confirmed&&names.includes(user.email.toLowerCase()));
-}
+export const allowed=(user,env=process.env)=>named(user,env.PRIVATE_CLOUD_ACCOUNTS);
 export function cleanPart(part){
  if(!HASH.test(part?.sha256||'')||!MD5.test(part?.md5||'')||!Number.isSafeInteger(part?.size)||part.size<1||part.size>PART_LIMIT)throw fail(400,'Invalid part');
  return {sha256:part.sha256,md5:part.md5,size:part.size};

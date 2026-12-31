@@ -64,3 +64,18 @@ test('source mode has no automatic network or installation attempts',async()=>{
   assert.throws(()=>svc.installNow(),/No fully downloaded/);
   svc.stop();
 });
+test('a signed-in person gets updates with their sign-in, and signing out goes back without it',async()=>{
+  const updater=new EventEmitter(),feeds=[];let feed={url:'https://revive.akroven.app/api/release/',token:'T'};updater.setFeedURL=value=>feeds.push(value);updater.checkForUpdates=async()=>{};
+  const service=createUpdateService({app:{isPackaged:true,getVersion:()=>'1.0.0'},platform:'win32',injectedUpdater:updater,emit(){},sessions:new Set(),signedInFeed:async()=>{if(feed instanceof Error)throw feed;return feed;}});
+  await service.check();assert.deepEqual(feeds,[{provider:'generic',url:feed.url}]);assert.deepEqual(updater.requestHeaders,{Authorization:'Bearer T'});
+  feed=Error('offline');await service.check();assert.equal(feeds[1].provider,'github');assert.equal(updater.requestHeaders,null);
+  await service.check();assert.equal(feeds.length,2);
+});
+test('without a sign-in the feed that came with the app stays',async()=>{
+  const updater=new EventEmitter();updater.setFeedURL=()=>assert.fail('the feed changed');let checks=0;updater.checkForUpdates=async()=>{checks++;};
+  await createUpdateService({app:{isPackaged:true,getVersion:()=>'1.0.0'},platform:'win32',injectedUpdater:updater,emit(){},sessions:new Set()}).check();assert.equal(checks,1);
+});
+test('the sign-in is dropped when the site points to another host',()=>{
+  const {HttpExecutor}=require('builder-util-runtime');const next=HttpExecutor.prepareRedirectUrlOptions('https://release-assets.githubusercontent.com/file?x=1',{protocol:'https:',hostname:'revive.akroven.app',path:'/api/release/latest.yml',headers:{authorization:'Bearer T',Authorization:'Bearer T'}});
+  assert.equal(next.hostname,'release-assets.githubusercontent.com');assert.equal(Object.keys(next.headers||{}).some(name=>/authorization/i.test(name)),false);
+});
