@@ -17,6 +17,7 @@ import {storeView} from '../views/store.mjs';
 import {profileView} from '../views/profile.mjs';
 import {propertiesView} from '../views/properties.mjs';
 import {createOpening} from './opening.mjs';
+import {createPad} from './pad.mjs';
 const opening=createOpening();
 const native=window.revive||null;
 const $=selector=>document.querySelector(selector);
@@ -77,12 +78,22 @@ addEventListener('pointerup',letGo,true);addEventListener('pointercancel',letGo,
 // Only when the whole window loses focus: pressing a button also takes focus from the one before it.
 addEventListener('blur',letGo);
 addEventListener('click',()=>{pressed=false;},true);
+// A Play button rests while its game runs. It gets its place back when the game ends.
+let drawn='',resting='';
+/** The same button on the page after it is drawn again. */
+function mark(el){
+ if(el.id)return `#${CSS.escape(el.id)}`;
+ const names=['action','view','id','filter','tab'].filter(name=>el.dataset[name]!==undefined);
+ return names.length?names.map(name=>`[data-${name}="${CSS.escape(el.dataset[name])}"]`).join(''):'';
+}
 function render({retainScroll=false}={}){
  if(pressed){waiting={retainScroll:retainScroll&&(waiting?.retainScroll??true)};return;}
  const content=$('#content'),scroll=content.scrollTop;
  document.querySelectorAll('.topbar .navlink').forEach(el=>{const on=el.dataset.view===s.view||(TOP[el.dataset.view]||[]).includes(s.view);el.classList.toggle('active',on);if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
  $('#app').classList.toggle('with-shelf',['library','game','catalog'].includes(s.view));
+ const held=drawn!==s.view?'':content.contains(document.activeElement)&&document.activeElement!==content?mark(document.activeElement):document.activeElement===document.body?resting:'';drawn=s.view;resting='';
  content.innerHTML=(pages[s.view]||libraryView)(s);
+ if(held){const again=content.querySelector(held);if(again?.disabled)resting=held;else again?.focus({preventScroll:true});}
  content.scrollTop=retainScroll?scroll:0;
  renderShelf();renderSheet();
  $('#downloadCount').textContent=Object.values(s.downloads).filter(j=>['queued','downloading'].includes(j.status)).length||'';
@@ -239,6 +250,16 @@ if(native){
  native.onGameTrouble(message=>toast(message,'error'));
  native.onDownloadChanged(data=>{s.downloads[data.id]={...(s.downloads[data.id]||{}),...data};$('#downloadCount').textContent=Object.values(s.downloads).filter(j=>['queued','downloading'].includes(j.status)).length||'';if(s.view==='downloads'&&!document.activeElement?.closest('#downloadForm'))render({retainScroll:true});if(data.status==='complete')toast(`${data.name} downloaded.`);if(data.status==='error')toast(`${data.name}: ${data.error}`,'error');});
 }
+const pad=createPad({view:()=>s.view,go:setView,skip:()=>opening.skip(),toast,search:async()=>{if(!['library','game','catalog'].includes(s.view))await setView('library');},back:async()=>{
+ if(!$('#modal').classList.contains('hidden')){closeModal();return;}
+ if(s.props){closeSheet();return;}
+ if(s.search){s.search='';$('#search').value='';if(s.view==='library')render();else renderShelf();return;}
+ if(s.view==='library')return;
+ const id=s.view==='game'?s.selected:null;await setView('library');
+ const card=id&&$(`#content .game-card[data-id="${CSS.escape(id)}"]`);if(card){card.focus({preventScroll:true});card.scrollIntoView({block:'nearest'});}
+}});
+// The arrow keys move the same way, except where they already have a job.
+document.addEventListener('keydown',e=>{const way=({ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'})[e.key];if(!way||e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||!e.target.closest?.('button,summary,a'))return;e.preventDefault();pad.move(way);});
 replaceIcons();
 async function initialize(){if(native){const [info,jobs]=await Promise.all([call('appInfo'),call('listDownloads')]);s.version=info.version;s.runningGames=info.runningGames;s.downloads={...Object.fromEntries(jobs.map(job=>[job.id,job])),...s.downloads};}
  try{opening.name(localStorage.getItem('revive.name')||'');}catch{}

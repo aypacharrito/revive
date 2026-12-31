@@ -12,7 +12,7 @@ const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 const me='12345678-1234-4123-8123-123456789abc',friend='12345678-1234-4123-8123-123456789def',stranger='12345678-1234-4123-8123-123456789aaa';
 const tokens={['A'.repeat(30)]:me,['B'.repeat(30)]:friend};
 const as=id=>({Authorization:'Bearer '+Object.keys(tokens).find(key=>tokens[key]===id)});
-const secrets={GITHUB_RELEASES_TOKEN:'ghtoken-SECRETVALUE',OPENAI_API_KEY:'sk-SECRETVALUE',R2_ACCOUNT_ID:'a'.repeat(32),R2_ACCESS_KEY_ID:'keyid',R2_SECRET_ACCESS_KEY:'SECRETVALUE',R2_BUCKET:'games',
+const secrets={REVIVE_RELEASES_TOKEN:'ghtoken-SECRETVALUE',OPENAI_API_KEY:'sk-SECRETVALUE',R2_ACCOUNT_ID:'a'.repeat(32),R2_ACCESS_KEY_ID:'keyid',R2_SECRET_ACCESS_KEY:'SECRETVALUE',R2_BUCKET:'games',
  SUPABASE_URL:'https://sample.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_TESTKEY_LONG_ENOUGH',REVIVE_OWNER_TOKEN:'OWNER-SECRETVALUE-123456789',REVIVE_AI_REQUESTS_PER_HOUR:'3',REVIVE_COVERS_PER_HOUR:'2',PRIVATE_CLOUD_ACCOUNTS:'Owner@example.com',PRIVATE_CLOUD_GB:'0.000001'};
 const bucket=new Map(),outside=[];
 let storageDown=false,githubDown=false;

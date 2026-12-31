@@ -11,7 +11,7 @@ Only the app updates. Its library JSON, emulator paths, settings, artwork, backu
 ## Signed-in downloads and updates (since 1.10.0)
 
 - `/api/release/installer` gives the website a short-lived download address. `/api/release/latest.yml` and the setup files are the update feed. Both need a sign-in from an account in `REVIVE_PEOPLE` or `PRIVATE_CLOUD_ACCOUNTS`.
-- The files stay in GitHub releases. The server reads them with `GITHUB_RELEASES_TOKEN` (fine-grained, this repository only, Contents: Read-only), so the repository can be private.
+- The files stay in GitHub releases. The server reads them with `REVIVE_RELEASES_TOKEN` (fine-grained, this repository only, Contents: Read-only), so the repository can be private.
 - The app uses this feed when it is signed in and the site answers. Otherwise it uses the public GitHub releases, which stop answering once the repository is private.
 - `tests/update/real-update.cjs` proves the whole way on Windows with a stand-in site.
 

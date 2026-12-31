@@ -13,6 +13,7 @@ button,input,select{font:inherit;color:inherit;border:0;background:none;margin:0
 button,summary,select{cursor:pointer}svg{flex:none;display:block}
 :focus{outline:none}
 .btn:focus-visible,.navlink:focus-visible,.shelf-row:focus-visible,.most-row:focus-visible,.choice:focus-visible,.tab:focus-visible,.friend:focus-visible,.link:focus-visible,summary:focus-visible,.game-card:focus-visible .art,.field-box:focus-within,.select:focus-within{box-shadow:0 0 0 2px var(--page),0 0 0 4px var(--text)}
+[data-pad] :is(.btn,.navlink,.shelf-row,.most-row,.choice,.tab,.friend,.link,summary,.key):focus,[data-pad] .game-card:focus .art,.key:focus-visible{box-shadow:0 0 0 2px var(--page),0 0 0 4px var(--text)}[data-pad]{cursor:none}[data-pad] *{cursor:none}
 /* One bar on top, the games on the left, one page. */
 .app{display:grid;grid-template:"top top" 56px "page page" minmax(0,1fr)/264px minmax(0,1fr);height:100%}
 .app.with-shelf{grid-template-areas:"top top" "shelf page"}.app:not(.with-shelf) .shelf{display:none}
@@ -131,3 +132,7 @@ progress::-webkit-progress-bar{background:var(--raised)}progress::-webkit-progre
 @media(max-width:1080px){.content{padding-inline:24px}.app{grid-template-columns:232px minmax(0,1fr)}.playbar{gap:20px;padding-inline:24px}.playbar dl{gap:8px 20px}.hero-picture h1{left:24px;font-size:30px}}
 @media(max-width:760px){.app{grid-template-columns:176px minmax(0,1fr)}.columns,.chat,.fields,.resume{grid-template-columns:minmax(0,1fr)}.page-title,.playbar,.numbers{flex-wrap:wrap}.topbar{gap:8px;padding-left:12px}.navlink{padding:0 8px;font-size:15px}.content{padding-inline:16px}.card-grid{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:1fr}.modal-card.props{grid-template-columns:148px minmax(0,1fr)}.setting{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Only while a controller is in use. */
+.hints{display:none;position:fixed;right:24px;bottom:16px;gap:18px;padding:8px 14px;border-radius:12px;background:var(--side);color:var(--second);font-size:13px;box-shadow:var(--shadow);z-index:7;pointer-events:none}.hints span{display:flex;align-items:center;gap:7px}.hints b{font-weight:600;color:var(--text);background:var(--raised);border-radius:6px;padding:1px 7px}[data-pad] .hints{display:flex}[data-pad] #toast-stack{bottom:72px}[data-pad] .content{padding-bottom:88px}
+.letters{position:fixed;left:50%;bottom:24px;translate:-50% 0;display:grid;gap:8px;padding:20px;border-radius:16px;background:var(--side);box-shadow:var(--shadow);z-index:9;width:min(660px,calc(100vw - 48px))}.letters.hidden{display:none}.letters:not(.hidden)~.hints{display:none}.letters-text{min-height:40px;padding:8px 14px;border-radius:8px;background:var(--card);color:var(--text);overflow-wrap:anywhere}.letters-row{display:flex;justify-content:center;gap:8px}.key{flex:1;max-width:54px;height:44px;border-radius:8px;background:var(--raised);font-weight:500}.key.wide{max-width:96px;flex:2}.key.widest{max-width:none;flex:5}.key.primary{background:var(--accent);color:var(--on-accent)}

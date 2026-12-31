@@ -1,6 +1,6 @@
 import {icon} from '../modules/icons.mjs';
 import {escapeHTML as esc} from '../modules/format.mjs';
-export const matches=(game,search)=>game.title.toLowerCase().includes(String(search||'').trim().toLowerCase());
+import {find} from '../modules/search.mjs';
 const byName=(a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true});
 function row(game,s){
  const running=(s.runningGames||[]).includes(game.id),on=s.view==='game'&&s.selected===game.id,picture=s.thumbs?.[game.id];
@@ -10,7 +10,7 @@ function row(game,s){
 }
 /** Every game, whatever console it is for, down the left side. */
 export function shelfView(s){
- const found=s.games.filter(game=>matches(game,s.search)).sort(byName);
+ const found=s.search?find(s.games,s.search):[...s.games].sort(byName);
  const link=(view,label,ico)=>`<button type="button" class="shelf-row" data-view="${view}" ${s.view===view?'aria-current="page"':''}><span class="thumb plain">${icon(ico,18)}</span><span class="shelf-name">${label}</span></button>`;
  const top=s.search?'':link('library','Home','grid')+link('catalog','Free games','gamepad');
  const favorites=s.search?[]:found.filter(game=>game.favorite),rest=found.filter(game=>!favorites.includes(game));

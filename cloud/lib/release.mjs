@@ -1,9 +1,9 @@
 // Hands out REVIVE's own installer and updates, only to people on the list. The files stay in GitHub's private releases;
-// GITHUB_RELEASES_TOKEN may read that one repository and never leaves the server.
+// REVIVE_RELEASES_TOKEN may read that one repository and never leaves the server.
 import {fail} from './account.mjs';
 const API='https://api.github.com/repos/aypacharrito/revive/releases';
 const FILE=/^(?:latest\.yml|REVIVE-Setup-(\d+\.\d+\.\d+)\.exe(?:\.blockmap)?)$/;
-const headers=(env,Accept)=>({Accept,'User-Agent':'REVIVE-website','X-GitHub-Api-Version':'2022-11-28',...(env.GITHUB_RELEASES_TOKEN?{Authorization:`Bearer ${env.GITHUB_RELEASES_TOKEN}`}:{})});
+const headers=(env,Accept)=>({Accept,'User-Agent':'REVIVE-website','X-GitHub-Api-Version':'2022-11-28',...(env.REVIVE_RELEASES_TOKEN?{Authorization:`Bearer ${env.REVIVE_RELEASES_TOKEN}`}:{})});
 async function release(tag,env,request){
  const answer=await request(tag?`${API}/tags/v${tag}`:`${API}/latest`,{headers:headers(env,'application/vnd.github+json'),signal:AbortSignal.timeout(9000)});
  if(answer.status===404)throw fail(404,'This version is not here.');

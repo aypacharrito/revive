@@ -1,14 +1,14 @@
 import {icon} from '../modules/icons.mjs';
 import {escapeHTML as esc,dateLabel,duration} from '../modules/format.mjs';
 import {btn,emptyState,gameCard,art} from '../modules/shared.mjs';
-import {matches} from './shelf.mjs';
+import {find} from '../modules/search.mjs';
 export function libraryView(s){
  const total=s.games.length,platform=s.platform||'all';
  if(!total)return emptyState('gamepad','Add your first game','PC and console games all go here.',btn('import-exe','Add a game',{ico:'plus',kind:'primary'})+'<button type="button" class="btn" data-view="catalog">Free games</button>');
  const running=g=>(s.runningGames||[]).includes(g.id);
  const last=s.games.filter(g=>g.lastPlayedAt&&g.available!==false).sort((a,b)=>String(b.lastPlayedAt).localeCompare(String(a.lastPlayedAt)))[0];
  const plain=!s.search&&s.filter==='all'&&platform==='all';
- const list=s.games.filter(g=>matches(g,s.search))
+ const list=find(s.games,s.search)
   .filter(g=>s.filter==='favorites'?g.favorite:s.filter==='recent'?Boolean(g.lastPlayedAt):true)
   .filter(g=>platform==='pc'?g.kind!=='emulated':platform==='console'?g.kind==='emulated':true)
   .sort((a,b)=>s.sort==='az'?a.title.localeCompare(b.title):s.sort==='recent'?String(b.lastPlayedAt||'').localeCompare(String(a.lastPlayedAt||'')):s.sort==='playtime'?(b.minutes||0)-(a.minutes||0):String(b.addedAt||'').localeCompare(String(a.addedAt||'')));
