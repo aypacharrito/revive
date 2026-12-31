@@ -15,6 +15,6 @@ jobs:
         working-directory: desktop
         env: {REVIVE_APP: '${{ github.workspace }}\desktop\dist\win-unpacked\REVIVE.exe'}
         run: |
-          for n in 1 2 3 4 5; do echo "== round $n"; export REVIVE_TRACE="$RUNNER_TEMP\\trace$n.txt"
+          for n in 1 2 3; do echo "== round $n"; export REVIVE_TRACE="$RUNNER_TEMP\\trace$n.txt"
           timeout 75 node --test --test-concurrency=3 --test-name-pattern="Get, Play|a controller|a big PC" "tests/e2e/*.e2e.cjs" > out.txt 2>&1 || true
-          grep -E "RESULT|ok [0-9]+ -|error:" out.txt || true; cat "$REVIVE_TRACE" || true; done
+          grep -E "RESULT|THUMB|ok [0-9]+ -|error:" out.txt || true; done

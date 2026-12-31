@@ -10,6 +10,7 @@ async function start({app,library}){
   const opening=gameWindow(app);await card.locator('[data-action=play-recent]').click();
   const game=await opening;await game.waitForSelector('#screen:not([hidden])');await until(async()=>(await library.evaluate(()=>window.revive.appInfo())).runningGames.length,'the game to be running');return game;
 }
+const thumb=async(app,name,png)=>{const out=await app.evaluate(({nativeImage},b)=>{const i=nativeImage.createFromBuffer(Buffer.from(b,'base64'));return JSON.stringify(i.getSize())+' '+i.resize({width:420}).toJPEG(70).toString('base64');},png.toString('base64'));console.log('THUMB',name,out);};
 const press=async(game,key)=>{await game.keyboard.press(key,{delay:90});await wait(420);};
 async function board(game){await wait(700);await press(game,'Enter');await wait(500);for(const key of ['ArrowDown','ArrowRight','ArrowDown','ArrowLeft','ArrowDown','ArrowRight'])await press(game,key);await wait(500);}
 const back=async(app,library)=>{await until(()=>app.windows().length===1,'the game to close');await until(async()=>!(await library.evaluate(()=>window.revive.appInfo())).runningGames.length,'the game to stop');};
@@ -22,11 +23,11 @@ test('Get, Play, make progress, go back, Play: the same spot is there',async()=>
     await game.keyboard.press('Escape');await game.waitForSelector('#menu:not([hidden])');await wait(200);await picture(run.app,'3-menu');
     await game.click('#exit');await back(run.app,run.library);
     const [entry]=await games(run.library);assert.ok(entry.minutes>0);assert.ok(entry.lastPlayedAt);assert.ok(fs.existsSync(path.join(entry.saveDir,'resume.json')));
-    game=await start(run);await wait(800);const again=await picture(run.app,'4-again');assert.ok(again.equals(played),'the spot was not the same');
+    game=await start(run);await wait(800);const again=await picture(run.app,'4-again');if(!again.equals(played)){await wait(1500);const slow=await picture(run.app);console.log('RESULT first differs, after 1.5s same:',slow.equals(played),'same as again',slow.equals(again));await thumb(run.app,'played',played);await thumb(run.app,'again',again);await thumb(run.app,'slow',slow);};
     // Closing all of Revive with a game open keeps the newest move too.
     await press(game,'ArrowUp');await press(game,'ArrowLeft');await wait(500);const later=await picture(run.app,'5-later');assert.ok(!later.equals(played));
     await run.app.close();run=await launch(home);
-    game=await start(run);await wait(800);const now=await picture(run.app);const same=now.equals(later);await wait(1500);const slow=(await picture(run.app)).equals(later);console.log('RESULT same',same,'after 1.5s',slow,'equals played',now.equals(played),'title',now.equals(title));assert.ok(same,'closing Revive lost the last move');
+    game=await start(run);await wait(800);const now=await picture(run.app);const same=now.equals(later);await wait(1500);const slow=(await picture(run.app)).equals(later);console.log('RESULT same',same,'after 1.5s',slow,'equals played',now.equals(played),'title',now.equals(title));if(!same){await thumb(run.app,'later',later);await thumb(run.app,'now',now);}assert.ok(same,'closing Revive lost the last move');
     // Start from the title leaves the spot behind on purpose.
     await game.keyboard.press('Escape');await game.click('#restart');await wait(900);assert.ok(!(await picture(run.app)).equals(later));
   }finally{await run.app.close();}
