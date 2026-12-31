@@ -13,7 +13,7 @@ const me='12345678-1234-4123-8123-123456789abc',friend='12345678-1234-4123-8123-
 const tokens={['A'.repeat(30)]:me,['B'.repeat(30)]:friend};
 const as=id=>({Authorization:'Bearer '+Object.keys(tokens).find(key=>tokens[key]===id)});
 const secrets={OPENAI_API_KEY:'sk-SECRETVALUE',R2_ACCOUNT_ID:'a'.repeat(32),R2_ACCESS_KEY_ID:'keyid',R2_SECRET_ACCESS_KEY:'SECRETVALUE',R2_BUCKET:'games',
- SUPABASE_URL:'https://sample.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_TESTKEY_LONG_ENOUGH',REVIVE_OWNER_TOKEN:'OWNER-SECRETVALUE-123456789',REVIVE_AI_REQUESTS_PER_HOUR:'3',REVIVE_COVERS_PER_HOUR:'2'};
+ SUPABASE_URL:'https://sample.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_TESTKEY_LONG_ENOUGH',REVIVE_OWNER_TOKEN:'OWNER-SECRETVALUE-123456789',REVIVE_AI_REQUESTS_PER_HOUR:'3',REVIVE_COVERS_PER_HOUR:'2',PRIVATE_CLOUD_ACCOUNTS:'Owner@example.com',PRIVATE_CLOUD_GB:'0.000001'};
 const bucket=new Map(),outside=[];
 let storageDown=false;
 const put=(key,body,at=Date.now())=>bucket.set(key,{body,at,etag:`"${createHash('md5').update(body).digest('hex')}"`});
@@ -27,8 +27,9 @@ async function outboundService(request){
   const key=decodeURIComponent(url.host.startsWith('games.')?url.pathname.slice(1):url.pathname.replace(/^\/games\/?/,''));
   if(request.method==='GET'&&url.searchParams.has('list-type')){
    const keys=[...bucket.keys()].filter(item=>item.startsWith(url.searchParams.get('prefix')));
-   return xml(200,`<?xml version="1.0"?><ListBucketResult><IsTruncated>false</IsTruncated>${keys.map(item=>`<Contents><Key>${item}</Key></Contents>`).join('')}</ListBucketResult>`);
+   return xml(200,`<?xml version="1.0"?><ListBucketResult><IsTruncated>false</IsTruncated>${keys.map(item=>`<Contents><Key>${item}</Key><Size>${bucket.get(item).size??Buffer.byteLength(bucket.get(item).body)}</Size><ETag>${bucket.get(item).etag.replaceAll('"','&quot;')}</ETag></Contents>`).join('')}</ListBucketResult>`);
   }
+  if(request.method==='POST'&&url.searchParams.has('delete')){for(const [,name] of (await request.text()).matchAll(/<Key>([^<]+)<\/Key>/g))bucket.delete(name);return xml(200,'<DeleteResult></DeleteResult>');}
   const saved=bucket.get(key);
   if(request.method==='PUT'){
    const body=await request.text(),match=request.headers.get('if-match'),none=request.headers.get('if-none-match');
@@ -43,7 +44,7 @@ async function outboundService(request){
   if(request.headers.get('authorization')==='Bearer '+'R'.repeat(30))return new Response(null,{status:302,headers:{Location:'https://attacker.example/'}});
   const id=tokens[(request.headers.get('authorization')||'').slice(7)];
   if(!id)return Response.json({},{status:401});
-  if(url.pathname==='/auth/v1/user')return Response.json({id});
+  if(url.pathname==='/auth/v1/user')return Response.json({id,email:id===me?'owner@example.com':'friend@example.com',email_confirmed_at:'2026-01-01'});
   if(url.pathname==='/rest/v1/friend_requests')return Response.json([{sender_id:me,recipient_id:friend,status:'accepted'},{sender_id:stranger,recipient_id:me,status:'pending'}]);
  }
  if(url.host==='api.github.com')return Response.json([{tag_name:'v1',assets:[{name:'REVIVE-Setup-1.4.0.exe',size:9e7,browser_download_url:'https://github.com/aypacharrito/revive/releases/download/v1/REVIVE-Setup-1.4.0.exe'}]}]);
@@ -157,4 +158,42 @@ test('installer comes from GitHub, donations stay off until set, and Vercel and 
  assert.deepEqual(await (await call('/api/donation-config')).json(),{enabled:false,url:''});
  assert.equal(outside.some(line=>/vercel|upstash/i.test(line)),false);
  assert.doesNotMatch(readFileSync(path.join(root,'dist/index.js'),'utf8'),/vercel\.app|upstash/i);
+});
+
+const hashes=body=>({sha256:createHash('sha256').update(body).digest('hex'),md5:createHash('md5').update(body).digest('hex'),size:Buffer.byteLength(body)});
+const mine=(action,values={},who=me)=>post('/api/my-games',{action,...values},as(who));
+const gid='aaaaaaaa-1111-4111-8111-111111111111';
+const land=(part,body,who=me)=>put(`private/${who}/${gid}/parts/${part.sha256}-${part.size}`,body);
+test('a private cloud answers its owner only',async()=>{
+ assert.equal((await post('/api/my-games',{action:'list'})).status,401);assert.equal((await mine('list',{},friend)).status,403);
+ assert.equal((await call('/api/my-games')).status,405);assert.equal((await mine('constructor')).status,400);assert.equal((await mine('link')).status,400);
+ assert.deepEqual(await (await mine('list')).json(),{games:[],used:0,limit:1000});
+});
+test('a game counts as uploaded only when every part has arrived whole',async()=>{
+ const a=hashes('part one'),b=hashes('part two'),index=hashes('{}'),game={title:'Tiny',kind:'emulated',platform:'gb',entry:'tiny.gb',files:1,index,parts:[a,b]};
+ const {url}=await (await mine('upload',{id:gid,part:a})).json(),link=new URL(url);
+ assert.match(decodeURIComponent(link.pathname),new RegExp(`private/${me}/${gid}/parts/${a.sha256}-8$`));assert.match(link.searchParams.get('X-Amz-SignedHeaders'),/content-length;content-md5/);assert.equal(url.includes('SECRETVALUE'),false);
+ land(a,'part one');land(index,'{}');assert.equal((await mine('finish',{id:gid,game})).status,409);
+ land(b,'part 2wo');assert.equal((await mine('finish',{id:gid,game})).status,409,'a damaged part passed');
+ land(b,'part two');land(hashes('left over'),'left over');assert.equal((await mine('finish',{id:gid,game})).status,200);
+ assert.equal([...bucket.keys()].filter(key=>key.startsWith(`private/${me}/${gid}/parts/`)).length,3,'an old part was kept');
+ const {games}=await (await mine('list')).json();assert.deepEqual(games.map(item=>[item.id,item.title,item.size,item.parts]),[[gid,'Tiny',16,2]]);
+ const down=await (await mine('download',{id:gid})).json();assert.equal(down.game.parts.length,2);assert.match(down.url,/X-Amz-Signature=/);
+});
+test('saves stay beside their game, newest first, and five are kept',async()=>{
+ for(let n=0;n<7;n++){const part=hashes('save '+n);land(part,'save '+n);assert.equal((await mine('save',{id:gid,part})).status,200);}
+ assert.equal((await mine('save',{id:gid,part:hashes('never sent')})).status,409);
+ const {games:[game]}=await (await mine('list')).json();assert.equal(game.saves.length,5);assert.equal(game.saves[0].sha256,hashes('save 6').sha256);
+ assert.equal((await mine('download',{id:gid,save:hashes('save 6').sha256})).status,200);assert.equal((await mine('download',{id:gid,save:hashes('save 0').sha256})).status,404);
+});
+test('the space limit holds, and made-up names never leave the folder',async()=>{
+ assert.equal((await mine('room',{id:gid,size:1001})).status,413);assert.equal((await mine('room',{id:gid,size:900})).status,200);
+ assert.equal((await mine('upload',{id:gid,part:hashes('x'.repeat(990))})).status,413);
+ for(const id of ['../../packages','',null,`${gid}/../x`,{}])for(const action of ['have','room','upload','finish','download','part','save','remove'])assert.equal((await mine(action,{id,size:1,part:hashes('a'),game:{title:'x',index:hashes('a'),parts:[hashes('a')]}})).status,400,`${action} ${id}`);
+ for(const part of [null,{...hashes('a'),sha256:'../x'},{...hashes('a'),size:-1},{...hashes('a'),size:1e12},{...hashes('a'),md5:'x'}])assert.equal((await mine('upload',{id:gid,part})).status,400);
+});
+test('removing a game empties its folder and nothing else',async()=>{
+ const other=`private/${friend}/${gid}/game.json`;put(other,'{}');const before=[...bucket.keys()].filter(key=>!key.startsWith(`private/${me}/`)).length;
+ assert.equal((await mine('remove',{id:gid})).status,200);
+ assert.equal([...bucket.keys()].some(key=>key.startsWith(`private/${me}/`)),false);assert.equal([...bucket.keys()].length,before);assert.equal((await mine('download',{id:gid})).status,404);
 });
