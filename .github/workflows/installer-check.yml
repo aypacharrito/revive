@@ -71,3 +71,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'pictures-${{ matrix.part }}', path: '${{ runner.temp }}\shots', retention-days: 14, if-no-files-found: ignore }
+      - name: Pictures, as text
+        if: always()
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/shots" 2>/dev/null || exit 0
+          for f in install-1 install-3 install-6 updating ask-close remove removed keyboard-focus full-disk dark-100-installing dark-200-updating light-150-installing light-100-ask-close contrast-ask-close es-ask-close installed; do
+            [ -f "$f.png" ] && echo "PIC $f" && base64 -w 6000 "$f.png" | sed 's/^/B64 /'
+          done; ls
