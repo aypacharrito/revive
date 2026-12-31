@@ -19,6 +19,9 @@ export async function openGameBoy({ canvas, game, onSave, onCrash }) {
     pause: () => engine.pauseGame(), resume: () => engine.resumeGame(),
     restart: () => { engine.setCoreSettings({ restoreAutoSaveStateOnLoad: false }); engine.quickReload(); },
     volume: value => engine.setVolume(value),
+    /** The whole game at this moment, and the way back to it. */
+    mark: () => engine.forceAutoSaveState() ? engine.getAutoSaveState()?.data : null,
+    goTo: spot => { engine.FS.writeFile(engine.autoSaveStateName || SPOT, spot); return engine.loadAutoSaveState(); },
     keep: () => ({ spot: engine.forceAutoSaveState() ? engine.getAutoSaveState()?.data : null, save: engine.getSave() })
   };
 }

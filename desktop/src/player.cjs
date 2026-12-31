@@ -15,7 +15,7 @@ const PAGES = path.join(__dirname, '../player');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.data': 'application/octet-stream', '.woff2': 'font/woff2' };
 // Only these files exist as far as the game window is concerned.
 const FILES = new Map([
-  ['/', path.join(PAGES, 'index.html')], ['/player.css', path.join(PAGES, 'player.css')], ['/player.mjs', path.join(PAGES, 'player.mjs')], ...['controls.mjs', 'gameboy.mjs', 'nes.mjs', 'nes-sound.mjs'].map(name => [`/${name}`, path.join(PAGES, name)]), ['/engine/jsnes.js', NES_FILE],
+  ['/', path.join(PAGES, 'index.html')], ['/player.css', path.join(PAGES, 'player.css')], ['/player.mjs', path.join(PAGES, 'player.mjs')], ...['controls.mjs', 'moments.mjs', 'gameboy.mjs', 'nes.mjs', 'nes-sound.mjs'].map(name => [`/${name}`, path.join(PAGES, name)]), ['/engine/jsnes.js', NES_FILE],
   ['/dm-sans.woff2', path.join(__dirname, '../ui/fonts/dm-sans.woff2')],
   ...['mgba.js', 'mgba.wrapper.js', 'mgba.wasm', 'mgba.data'].map(name => [`/engine/${name}`, path.join(ENGINE_FOLDER, name)])
 ]);

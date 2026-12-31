@@ -1,6 +1,8 @@
 import { createControls } from './controls.mjs';
+import { createMoments } from './moments.mjs';
 const $ = id => document.getElementById(id), native = window.play, canvas = $('screen'), menu = $('menu');
 let engine, running = false, sound = true, writing = Promise.resolve(), later = 0, noted = 0;
+const moments = createMoments();
 const wait = time => new Promise(done => setTimeout(done, time));
 const controls = createControls({ press: (name, player) => engine.press(name, player), release: (name, player) => engine.release(name, player), menu: () => pause(menu.hidden) });
 
@@ -21,15 +23,16 @@ const keepSoon = () => { if (!later) later = setTimeout(() => { if (running) kee
 function pause(on) {
   if (!engine || on === !menu.hidden) return;
   menu.hidden = !on; document.body.classList.toggle('playing', !on); controls.pause(on);
-  if (on) { keep(); engine.pause(); running = false; $('resume').focus(); }
+  if (on) { keep(); engine.pause(); running = false; $('back').disabled = !moments.any; $('resume').focus(); }
   else { document.activeElement?.blur(); engine.resume(); running = true; }
 }
 const setSound = on => { sound = on; engine.volume(on ? 1 : 0); $('sound').setAttribute('aria-pressed', on); };
 const choices = [...menu.querySelectorAll('button')];
-const step = by => choices[(choices.indexOf(document.activeElement) + by + choices.length) % choices.length].focus();
+const step = by => { const open = choices.filter(button => !button.disabled); open[(open.indexOf(document.activeElement) + by + open.length) % open.length].focus(); };
 const actions = {
   resume: () => pause(false),
-  restart: () => { pause(false); engine.restart(); },
+  back: () => { const spot = moments.back(); if (!spot) return; pause(false); if (!engine.goTo(spot)) note('Could not go back.'); keepSoon(); },
+  restart: () => { moments.clear(); pause(false); engine.restart(); },
   fullscreen: () => native.fullscreen(),
   sound: () => { setSound(!sound); native.sound(sound); },
   exit: () => native.exit()
@@ -70,6 +73,7 @@ async function open() {
   canvas.hidden = false; document.body.classList.add('playing'); running = true;
   await native.ready();
   setInterval(() => { if (running) keep(); }, 30000);
+  setInterval(() => { if (running) moments.add(engine.mark()); }, 1000);
   requestAnimationFrame(watchPads);
 }
 open().catch(async error => { console.error(error); await wait(0); native.failed(); });
