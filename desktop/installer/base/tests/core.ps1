@@ -89,6 +89,14 @@ $lock = [IO.File]::Open("$App\resources.pak", 'Open', 'Read', 'Read'); $before =
 Check 'a locked file: still one whole version' ((Version) -in $newV, $newerV -and (Test-Path "$App\resources.pak") -and (Test-Path "$App\resources\app.asar")) "$(Version), exit $code"
 [void](Quiet $New); Stop-App
 
+Part 'No scripts, which antivirus programs distrust'
+Register-CimIndicationEvent -Query 'SELECT * FROM Win32_ProcessStartTrace' -SourceIdentifier started
+function Started { Start-Sleep 2; @(Get-Event -SourceIdentifier started -ErrorAction SilentlyContinue | ForEach-Object { $_.SourceEventArgs.NewEvent.ProcessName }); Remove-Event -SourceIdentifier started -ErrorAction SilentlyContinue }
+$scripts = '^(powershell|pwsh|cmd|wscript|cscript|mshta|taskkill|tasklist)\.exe$'
+[void](Quiet $Old); $theirs = @(Started) -match $scripts; Check 'the watcher sees the ordinary installer start some' ($theirs.Count -gt 0) ($theirs -join ' ')
+[void](Quiet $New); Start-Process "$App\Uninstall REVIVE.exe" '/S'; [void](Wait-For { !(Test-Path $Exe) } 20); $all = @(Started); $ours = $all -match $scripts; Check 'ours starts none' ($all.Count -gt 0 -and $ours.Count -eq 0) ($ours -join ' ')
+Unregister-Event started; Start-Sleep 1
+
 Part 'Remove'
 if (!(Test-Path $Exe)) { [void](Quiet $New); Stop-App }
 Fill-Data; $before = Print $Data; $k = Uninstall-Key; $cmd = $k.UninstallString -split '" '; 

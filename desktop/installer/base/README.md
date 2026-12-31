@@ -34,3 +34,7 @@ A silent update (`/S`) does the same without a window. If the package can't be r
 ## Moving to a newer electron-builder
 
 `hooks-*.nsh` replace five of electron-builder's macros: `LogSetMacro`, `quitSuccess`, `uninstallOldVersion`, `compute_files_for_current_arch`, `decompress`. If one is renamed, the build stops with a message. After any upgrade, compare those macros in `node_modules/app-builder-lib/templates/nsis` with ours and run the Installer check. Made with 26.15.3.
+
+## Signing and scripts
+
+The installer, a silent update and the uninstaller start no PowerShell or command window. electron-builder's ordinary installer starts hidden PowerShell to see whether the app is open; `customCheckAppRunning` replaces that with direct Windows calls, so keep it. Once an app is signed and `publisherName` is set, electron-updater itself starts hidden PowerShell to check each download. Give it our own check through `verifyUpdateCodeSignature` before the first signed release.
