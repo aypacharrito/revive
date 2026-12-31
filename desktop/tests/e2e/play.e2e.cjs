@@ -26,7 +26,7 @@ test('Get, Play, make progress, go back, Play: the same spot is there',async()=>
     // Closing all of Revive with a game open keeps the newest move too.
     await press(game,'ArrowUp');await press(game,'ArrowLeft');await wait(500);const later=await picture(run.app,'5-later');assert.ok(!later.equals(played));
     await run.app.close();run=await launch(home);
-    game=await start(run);await wait(800);assert.ok((await picture(run.app)).equals(later),'closing Revive lost the last move');
+    game=await start(run);await wait(800);const now=await picture(run.app);const same=now.equals(later);await wait(1500);const slow=(await picture(run.app)).equals(later);console.log('RESULT same',same,'after 1.5s',slow,'equals played',now.equals(played),'title',now.equals(title));assert.ok(same,'closing Revive lost the last move');
     // Start from the title leaves the spot behind on purpose.
     await game.keyboard.press('Escape');await game.click('#restart');await wait(900);assert.ok(!(await picture(run.app)).equals(later));
   }finally{await run.app.close();}

@@ -3,6 +3,8 @@
  *  it gets the game and its save, and can only hand a save back. */
 const { BrowserWindow, ipcMain, session, protocol } = require('electron');
 const fs = require('node:fs');
+const TR=(...a)=>{try{require('node:fs').appendFileSync(process.env.REVIVE_TRACE,`TRACE ${new Date().toISOString().slice(14,23)} ${process.pid} ${a.join(' ')}\n`);}catch{}};
+
 const path = require('node:path');
 const { readGame } = require('./core/roms.cjs');
 const { createSaveStore, oldSavePlaces } = require('./core/game-saves.cjs');
@@ -76,21 +78,21 @@ function createPlayerHost({ saveRoot, preferences, onStart, onStop, retroarch = 
       const limit = setTimeout(() => end(Error('This game took too long to start. Try again.')), startLimit);
       const item = { window, contents: window.webContents, print, kind, bytes, title: game.title,
         started() { if (state !== 'opening') return; state = 'playing'; clearTimeout(limit); onStart(game, { saveDir: folder }); resolve(true); },
-        failed: end, finish: () => end() };
+        failed: end, finish: () => { TR('flushed'); end(); } };
       open.set(print, item);
       window.on('page-title-updated', event => event.preventDefault());
       window.on('close', event => {
         if (state !== 'playing') return end();
-        event.preventDefault();
+        TR('close asked, closing',!!closing);event.preventDefault();
         if (closing) return;
         // The game hands over its last save first. If it does not answer, it closes anyway with the save from a moment ago.
-        const giveUp = why => () => { if (process.env.REVIVE_TRACE) process.stderr.write(`TRACE close gave up: ${why}\n`); end(); };
+        const giveUp = why => () => { TR('close gave up',why); end(); };
         closing = setTimeout(giveUp('no answer'), flushLimit);
         // Once it answers, a slow disk gets more time.
-        item.flushing = () => { clearTimeout(closing); closing = setTimeout(giveUp('slow save'), saveLimit); };
+        item.flushing = () => { TR('flushing'); clearTimeout(closing); closing = setTimeout(giveUp('slow save'), saveLimit); };
         window.webContents.send('player:flush');
       });
-      window.webContents.on('render-process-gone', () => end(Error(`${game.title} closed by itself. Your last save is safe.`)));
+      window.webContents.on('render-process-gone', (_e,d) => TR('gone',d.reason) || end(Error(`${game.title} closed by itself. Your last save is safe.`)));
       window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
       window.webContents.on('will-navigate', event => event.preventDefault());
       window.on('enter-full-screen', () => window.webContents.send('player:screen', true));

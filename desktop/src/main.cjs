@@ -462,7 +462,7 @@ if (primaryInstance) app.whenReady().then(() => {
 });
 // A game that is open saves before Revive leaves.
 app.on('before-quit', event => {
-  leaving = true;
+  leaving = true;console.error('');try{fs.appendFileSync(process.env.REVIVE_TRACE,`TRACE ${new Date().toISOString().slice(14,23)} ${process.pid} before-quit ${player?.count()}\n`);}catch{}
   if (!player?.count()) return;
   event.preventDefault();
   player.closeAll().then(() => app.quit());

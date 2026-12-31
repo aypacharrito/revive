@@ -2,6 +2,7 @@
 /** Keeps what a person did in a built-in game. A new save is written beside the old one and then swapped in,
  *  so closing, crashing or losing power halfway leaves the old one whole.
  *  The folder is named after the game's contents, so moving, renaming or adding the file again finds the same save. */
+const TR=(...a)=>{try{require('node:fs').appendFileSync(process.env.REVIVE_TRACE,`TRACE ${new Date().toISOString().slice(14,23)} ${process.pid} ${a.join(' ')}\n`);}catch{}};
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -51,6 +52,7 @@ function createSaveStore(root, engine) {
         if (saved?.engine === engine && saved.save === print(save) && typeof saved.spot === 'string') spot = Buffer.from(saved.spot, 'base64');
       } catch { /* a damaged spot is skipped; the game's own save still loads */ }
     }
+    TR('load','save',save?.length,'spot',spot?.length,'trying',fs.existsSync(path.join(folder,TRYING)),'files',fs.readdirSync(folder).join());
     if (spot) fs.writeFileSync(path.join(folder, TRYING), '');
     return { folder, save, spot };
   }
@@ -58,13 +60,13 @@ function createSaveStore(root, engine) {
   function store(gamePrint, value) {
     const folder = folderOf(gamePrint), save = bytesOf(value?.save), spot = bytesOf(value?.spot);
     if ((save && save.length > MAX_SAVE) || (spot && spot.length > MAX_SPOT)) throw Error('This save is too big.');
-    fs.mkdirSync(folder, { recursive: true });
+    const t0=Date.now();fs.mkdirSync(folder, { recursive: true });
     if (save?.length) {
       const target = path.join(folder, SAVE), old = readIf(target, MAX_SAVE);
       if (!old || !old.equals(save)) swapIn(target, save);
     }
     if (spot?.length) swapIn(path.join(folder, SPOT), JSON.stringify({ engine, save: print(readIf(path.join(folder, SAVE), MAX_SAVE)), spot: spot.toString('base64') }));
-    return true;
+    TR('store',Date.now()-t0,'ms spot',spot?.length,print(spot||Buffer.alloc(0)).slice(0,6),'save',print(save||Buffer.alloc(0)).slice(0,6));return true;
   }
   return { folderOf, adopt, load, opened, store };
 }
