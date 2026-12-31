@@ -1,6 +1,7 @@
 param($Old, $New, $Newer)
 . "$PSScriptRoot\kit.ps1"
-$newV = '1.6.90'; $newerV = '1.6.91'
+function Temp-Left { Get-ChildItem $env:TEMP -Directory -Filter 'ns*.tmp' -ErrorAction SilentlyContinue | ForEach-Object Name }
+$killed = @(Temp-Left); $newV = '1.6.90'; $newerV = '1.6.91'
 Part 'A clean install'
 Wipe
 $t = [Diagnostics.Stopwatch]::StartNew(); $p = Start-Process $New -PassThru
@@ -68,6 +69,7 @@ Check 'cancel on a new PC leaves nothing' (!(Test-Path $App) -and !(Uninstall-Ke
 Part 'Switched off halfway'
 [void](Quiet $Old); Stop-App; $before = Print $App
 $p = Start-Process $New -PassThru; [void](Wait-For { Test-Path "$App.new\REVIVE.exe" } 15); Stop-Process $p -Force; Start-Sleep 1
+$killed = @(Temp-Left)   # a setup that is switched off can't tidy up; every other one must
 Check 'the old version is whole' ((Print $App) -eq $before)
 $p = Start-Process $New -PassThru; [void](Wait-For { $p.HasExited } 60); Stop-App
 Check 'the next try works' ((Version) -eq $newV -and !(Test-Path "$App.new")) (Version)
@@ -104,5 +106,5 @@ Check 'app, shortcuts and listing are gone' (!(Test-Path $App) -and !(Uninstall-
 Check 'games and saves stay' ((Print $Data) -eq $before)
 Check 'nothing keeps running' (!(App-Running))
 [void](Quiet $New); Stop-App; $q = (Uninstall-Key).QuietUninstallString -split '" '; Start-Process ($q[0].Trim('"')) $q[1]; Check 'the quiet way works too' (Wait-For { !(Test-Path $Exe) } 20)
-$left = @(Get-ChildItem $env:TEMP -Directory -Filter 'ns*.tmp' -ErrorAction SilentlyContinue | Where-Object { Test-Path "$($_.FullName)\AppSetup.dll" }); Check 'no setup files left in Temp' ($left.Count -eq 0) "$($left.Count)"
+Check 'no setup files left in Temp' (Wait-For { !(Temp-Left | Where-Object { $_ -notin $killed }) } 10) (@(Temp-Left | Where-Object { $_ -notin $killed }) -join ' ')
 Done
