@@ -23,7 +23,7 @@ $Shots = if ($env:SHOTS) { $env:SHOTS } else { Join-Path $env:TEMP 'shots' }; Ne
 function Check($name, $ok, $more = '') { if ($ok) { $script:Good++; Write-Host "PASS  $name  $more" } else { $script:Bad++; Write-Host "FAIL  $name  $more"; Shot ("fail-" + ($name -replace '[^a-zA-Z0-9]+','-')) } }
 function Done { Write-Host "`n$script:Good passed, $script:Bad failed"; if ($script:Bad) { exit 1 } }
 function Wait-For([scriptblock]$what, $seconds = 20) { $t = [Diagnostics.Stopwatch]::StartNew(); while ($t.Elapsed.TotalSeconds -lt $seconds) { $v = & $what; if ($v) { return $v }; Start-Sleep -Milliseconds 20 }; return $null }
-function Setup-Window { $h = [N]::FindWindow('AppSetupWindow', $null); if ($h -ne [IntPtr]::Zero) { return $h } }
+function Setup-Window { $h = [N]::FindWindow('AppSetupWindow', [NullString]::Value); if ($h -ne [IntPtr]::Zero) { return $h } }
 function Element { $h = Setup-Window; if ($h) { [Windows.Automation.AutomationElement]::FromHandle($h) } }
 function Parts { $e = Element; if ($e) { try { $e.FindAll('Children', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { [pscustomobject]@{ Name = $_.Current.Name; Type = $_.Current.ControlType.ProgrammaticName -replace 'ControlType\.',''; Focus = $_.Current.HasKeyboardFocus; Off = $_.Current.IsOffscreen; E = $_ } } } catch { } } }
 function Words { (Parts | Where-Object { $_.Type -eq 'Text' } | Select-Object -First 1).Name }

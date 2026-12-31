@@ -1,8 +1,8 @@
 // A small file server with ranges, so the updater can fetch only the parts that changed.
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
-const [dir, port] = process.argv.slice(2);
+const [dir, port, more] = process.argv.slice(2);   // more: where the version before is
 http.createServer((q, r) => {
-  const f = path.join(dir, path.basename(decodeURIComponent(q.url.split('?')[0])));
+  const name = path.basename(decodeURIComponent(q.url.split('?')[0])); let f = path.join(dir, name); if (!fs.existsSync(f) && more) f = path.join(more, name);
   if (!fs.existsSync(f)) { console.log('404', q.url); r.writeHead(404); return r.end(); }
   const size = fs.statSync(f).size, m = /^bytes=(.+)$/.exec(q.headers.range || '');
   if (!m) { console.log('200', path.basename(f), size); r.writeHead(200, { 'content-length': size }); return fs.createReadStream(f).pipe(r); }
