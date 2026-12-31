@@ -81,6 +81,9 @@ $before = Print $App; $code = Quiet $broken
 Check 'a damaged file changes nothing' ((Print $App) -eq $before -and $code -ne 0) "exit $code"
 Remove-Item $broken
 
+Part 'Stopped at every possible moment of the swap'
+$box = Join-Path $env:TEMP 'swap test'; New-Item -ItemType Directory -Force $box | Out-Null; $said = & (Join-Path (Split-Path $Uia) 'swap.exe') $box; Check 'one whole version every time' ($LASTEXITCODE -eq 0) ($said | Select-Object -Last 1); Remove-Item $box -Recurse -Force
+
 Part 'Something holds the app folder'
 if ((Version) -ne $newV) { [void](Quiet $New); Stop-App }
 $hold = Start-Process cmd '/k' -WorkingDirectory $App -PassThru -WindowStyle Hidden; $t = [Diagnostics.Stopwatch]::StartNew(); $code = Quiet $Newer; $ms = $t.ElapsedMilliseconds

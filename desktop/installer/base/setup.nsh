@@ -118,6 +118,7 @@
     !endif
     RMDir /r "$INSTDIR.new"
     RMDir /r "$INSTDIR.old"
+    Delete "$INSTDIR.swap"
   ${EndIf}
 !macroend
 

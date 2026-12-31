@@ -77,14 +77,35 @@ static bool moveInside(const wchar_t *a, const wchar_t *b, int tries) {
 // A held folder can stay held for minutes, so don't wait long for it. One that is already there can't be replaced, only filled.
 static bool move(const wchar_t *a, const wchar_t *b, int tries) { return (!(exists(b) && !RemoveDirectoryW(b)) && moveTo(a, b, 2)) || moveInside(a, b, tries); }
 
-// The new version goes in, or the old one stays. Nothing in between.
+static bool isEmpty(const wchar_t *dir) {
+    wchar_t p[1200]; wsprintfW(p, L"%s\\*", dir); WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(p, &f); if (h == INVALID_HANDLE_VALUE) return true;
+    bool none = true; do { if (lstrcmpW(f.cFileName, L".") && lstrcmpW(f.cFileName, L"..")) none = false; } while (none && FindNextFileW(h, &f));
+    FindClose(h); return none;
+}
+// The new version goes in, or the old one stays. While <folder>.swap exists, .old may hold the only whole version, so it is never deleted.
+// The file says how far it got: 1 the old version is stepping aside, 2 the new one is going in.
+static void mark(const wchar_t *dir, wchar_t *m) { wsprintfW(m, L"%s.swap", dir); }
+static bool step(const wchar_t *m, char n) {
+    HANDLE h = CreateFileW(m, GENERIC_WRITE, 0, 0, OPEN_ALWAYS, FILE_FLAG_WRITE_THROUGH, 0); if (h == INVALID_HANDLE_VALUE) return false;
+    DWORD put = 0; BOOL ok = WriteFile(h, &n, 1, &put, 0); CloseHandle(h); return ok && put == 1;
+}
+static bool restore(const wchar_t *dir, const wchar_t *old, const wchar_t *m, int tries) {
+    char n = 0; DWORD got = 0; HANDLE h = CreateFileW(m, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); if (h != INVALID_HANDLE_VALUE) { ReadFile(h, &n, 1, &got, 0); CloseHandle(h); }
+    if (!isEmpty(old)) { if (n == '2') removeTree(dir); if (!move(old, dir, tries)) return false; }
+    RemoveDirectoryW(old); DeleteFileW(m); return true;
+}
 static bool swap(const wchar_t *dir, const wchar_t *fresh, const wchar_t *old) {
-    bool had = exists(dir);
+    bool had = exists(dir); wchar_t m[1100]; mark(dir, m);
     if (had && RemoveDirectoryW(dir)) had = false;                       // only an empty folder
-    if (had && !move(dir, old, 12)) { if (exists(old)) removeTree(old); return false; }
-    bool ok = move(fresh, dir, 40);
-    if (!ok && had) { move(old, dir, 40); }
-    return ok;
+    if (!had) return move(fresh, dir, 40);
+    if (!isEmpty(old) || !step(m, '1')) return false;                    // .old is still being let go of from last time
+    if (move(dir, old, 12) && step(m, '2') && move(fresh, dir, 40)) { DeleteFileW(m); return true; }
+    restore(dir, old, m, 40); return false;
+}
+// First thing in every try: when the last one stopped in the middle, put the old version back.
+static bool settle(const wchar_t *dir, const wchar_t *fresh, const wchar_t *old) {
+    wchar_t m[1100]; mark(dir, m); if (exists(m) && !restore(dir, old, m, 12)) return false;
+    removeTree(old); removeTree(fresh); return true;
 }
 static void names(const wchar_t *dir, wchar_t *fresh, wchar_t *old) { wsprintfW(fresh, L"%s.new", dir); wsprintfW(old, L"%s.old", dir); }
 
@@ -108,9 +129,10 @@ EXPORT(Install) {
     if (window && running(dir) && WindowAsk(S_ASK_CLOSE) != A_MAIN) return push(L"cancel");
     const wchar_t *say = 0;
     while (!say) {
-        w.cancel = 0; WindowShow(S_WORK, &w); Package p; Result r = PackageOpen(setup, &p); Screen why = S_FAILED;
+        w.cancel = 0; WindowShow(S_WORK, &w); Screen why = S_FAILED;
+        if (!settle(dir, fresh, old)) { if (!window || WindowAsk(why) != A_MAIN) say = L"failed"; continue; }
+        Package p; Result r = PackageOpen(setup, &p);
         if (r != R_OK) { say = L"other"; break; }
-        removeTree(fresh); if (exists(dir)) removeTree(old);
         // The new version, the copy of this file that makes the next update small, and a little to spare.
         wchar_t drive; unsigned long long miss = shortBy(dir, p.unpacked + p.fileSize + 64000000, &drive); WindowDrive(drive, miss);
         r = miss ? R_FULL : PackageUnpack(&p, fresh, &w);
