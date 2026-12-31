@@ -61,7 +61,7 @@ jobs:
         shell: powershell
         env: { SHOTS: '${{ runner.temp }}\shots' }
         run: |
-          $t = 'desktop\installer\base\tests'; $old = (Resolve-Path out\old\*.exe).Path; $new = (Resolve-Path out\new\*.exe).Path; $newer = (Resolve-Path out\newer\*.exe).Path
+          $t = 'desktop\installer\base\tests'; $old = (Resolve-Path out\old\*.exe).Path; $new = (Resolve-Path out\new\*.exe).Path; $newer = (Resolve-Path out\newer\*.exe).Path; $env:UIA = (Resolve-Path screens\uia.exe).Path
           switch ('${{ matrix.part }}') {
             core { & "$t\core.ps1" $old $new $newer }
             people { & "$t\people.ps1" $old $new $newer (Resolve-Path screens\screens.exe).Path (Resolve-Path desktop\installer\revive).Path }

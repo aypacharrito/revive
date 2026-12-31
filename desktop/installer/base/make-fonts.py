@@ -23,6 +23,7 @@ def cut(src, weight, family, out):
     f['OS/2'].usWeightClass = 400
     f['OS/2'].fsSelection = (f['OS/2'].fsSelection & ~0x21) | 0x40
     f['head'].macStyle = 0
+    f.flavor = None        # Windows reads plain TrueType only; other systems forgive this, so look at it on Windows
     f.save(out)
 
 t, tw, b, bw, sw, d = sys.argv[1:7]
