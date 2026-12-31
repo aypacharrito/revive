@@ -18,7 +18,7 @@ const { networkReadiness } = require('./core/network.cjs');
 const { ENGINES, SYSTEMS, importConsoleGame, buildLaunch, status: emulatorStatus, gpuGuidance } = require('./core/consoles.cjs');
 const { createUpdateService } = require('./update-service.cjs');
 const social = require('./core/social.cjs');
-const {DEFAULT_ORIGIN,fetchPublicConfig}=require('./core/public-config.cjs');
+const {DEFAULT_ORIGIN,currentOrigin,fetchPublicConfig}=require('./core/public-config.cjs');
 const {catalogOrigin,supportLink,validateCatalogResponse}=require('./core/catalog.cjs');
 // Honor Chromium's standard profile switch for isolated QA runs and separate libraries.
 const profileDirectory = app.commandLine.getSwitchValue('user-data-dir');
@@ -67,7 +67,7 @@ function settings() {
 }
 function settingsPublic() {
   const s = settings();
-  return { cloudUrl: s.cloudUrl || '', cloudUser: s.cloudUser || '', cloudReady: !!s.cloudSecret, aiUrl: s.aiUrl || '', aiReady: !!s.aiSecret, socialUrl: s.socialUrl || '', socialKeyReady: !!s.socialAnonKey, catalogUrl:s.catalogUrl||DEFAULT_ORIGIN, supportUrl:s.supportUrl||'', networkAuto:true };
+  return { cloudUrl: s.cloudUrl || '', cloudUser: s.cloudUser || '', cloudReady: !!s.cloudSecret, aiUrl: currentOrigin(s.aiUrl) || '', aiReady: !!s.aiSecret, socialUrl: s.socialUrl || '', socialKeyReady: !!s.socialAnonKey, catalogUrl:currentOrigin(s.catalogUrl)||DEFAULT_ORIGIN, supportUrl:s.supportUrl||'', networkAuto:true };
 }
 function storeSettings(partial) {
   const old = settings();
@@ -158,7 +158,7 @@ function register() {
     const {session}=await socialAuth();
     const headers={Authorization:`Bearer ${session.access_token}`};
     const ping=await fetch(`${origin}/api/presence`,{method:'POST',headers,signal:AbortSignal.timeout(9000),redirect:'error'});
-    if(!ping.ok)throw Error('Presence service unavailable. Configure Upstash in Vercel.');
+    if(!ping.ok)throw Error('Online status is unavailable right now.');
     const clean=Array.isArray(friendIds)?friendIds.filter(x=>/^[a-f0-9-]{36}$/i.test(x)).slice(0,30):[];
     if(!clean.length)return {configured:true,online:{}};
     const query=new URLSearchParams({users:clean.join(',')});
@@ -258,8 +258,8 @@ function register() {
   });
   ipcMain.handle('source:review', async()=>{
     if(!reviewPreview?.files?.length)throw Error('Choose a source folder to review first.');
-    const s=settings();if(!s.aiUrl||!s.aiSecret)throw Error('Configure the Vercel AI endpoint in Settings first.');
-    const response=await fetch(`${s.aiUrl}/api/code-review`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${encryptedLoad(s.aiSecret)}`},body:JSON.stringify({files:reviewPreview.files}),signal:AbortSignal.timeout(60000),redirect:'error'});
+    const s=settings();if(!s.aiUrl||!s.aiSecret)throw Error('Add your REVIVE server address and owner token in Settings first.');
+    const response=await fetch(`${currentOrigin(s.aiUrl)}/api/code-review`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${encryptedLoad(s.aiSecret)}`},body:JSON.stringify({files:reviewPreview.files}),signal:AbortSignal.timeout(60000),redirect:'error'});
     const data=await response.json();if(!response.ok)throw Error(data.error||`AI HTTP ${response.status}`);
     return data.review;
   });
@@ -352,7 +352,7 @@ function register() {
     const s = settings();
     if (!s.aiUrl || !s.aiSecret) throw new Error('Configure your REVIVE cloud API URL and owner token in Settings.');
     const report = await inspectAsync(game);
-    const response = await fetch(`${s.aiUrl}/api/diagnose`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${encryptedLoad(s.aiSecret)}` }, body: JSON.stringify({ report }), signal: AbortSignal.timeout(40000), redirect: 'error' });
+    const response = await fetch(`${currentOrigin(s.aiUrl)}/api/diagnose`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${encryptedLoad(s.aiSecret)}` }, body: JSON.stringify({ report }), signal: AbortSignal.timeout(40000), redirect: 'error' });
     let json = {};
     try { json = await response.json(); } catch {}
     if (!response.ok) throw new Error(json.error || `AI server HTTP ${response.status}`);

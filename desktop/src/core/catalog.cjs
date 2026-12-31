@@ -1,10 +1,11 @@
 'use strict';
 const {validateEndpoint}=require('./cloud.cjs');
+const {currentOrigin}=require('./public-config.cjs');
 function catalogOrigin(url){
  if(!url)return '';
  const u=validateEndpoint(String(url).trim());
  if(u.pathname!=='/' && u.pathname!=='')throw Error('Enter only the catalog API origin, not an individual route.');
- return u.origin;
+ return currentOrigin(u.origin);
 }
 function supportLink(url){
  if(!url)return '';

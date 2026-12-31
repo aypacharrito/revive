@@ -4,7 +4,7 @@ export function createHandler({env=process.env,verify=playerFor,reserve=reserveA
  return async function handler(req,res){
   res.setHeader('Cache-Control','no-store');if(req.method!=='POST')return res.status(405).json({error:'POST required'});
   try{
-   if(!env.OPENAI_API_KEY)return res.status(503).json({error:'OpenAI is not active in this deployment. Save OPENAI_API_KEY in Vercel and redeploy.'});
+   if(!env.OPENAI_API_KEY)return res.status(503).json({error:'OpenAI is not active in this deployment. Save OPENAI_API_KEY in Akroven and redeploy.'});
    const user=await verify(req,env),body=typeof req.body==='string'?JSON.parse(req.body):req.body;
    const title=typeof body?.title==='string'?body.title.trim():'';if(!title||title.length>100)return res.status(400).json({error:'Enter a game title of up to 100 characters.'});
    await reserve(user,{env,namespace:'covers'});

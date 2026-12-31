@@ -29,7 +29,7 @@
     }).catch(() => {})
     .finally(() => clearTimeout(timer));
   const donate = document.getElementById('donation-link');
-  // The server reads DONATION_URL from Vercel, keeping configuration off the client.
+  // The server reads DONATION_URL from Akroven, keeping configuration off the client.
   fetch('/api/donation-config', { cache: 'no-store' })
     .then(r => r.ok ? r.json() : null)
     .then(data => {

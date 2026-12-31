@@ -1,6 +1,6 @@
 {
   "name": "revive-desktop",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "author": "REVIVE contributors",
   "description": "REVIVE game library with recent games, save protection, friends and persistent verified downloads",
