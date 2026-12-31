@@ -393,6 +393,7 @@ function claimInstance(tries = 8) {
   }
   return true;
 }
+const T0=Date.now(),say=m=>process.stderr.write(`TRACE ${Date.now()-T0} ${m}\n`);const realLock=app.requestSingleInstanceLock.bind(app);app.requestSingleInstanceLock=()=>{const r=realLock();say('lock '+r);return r;};for(const e of ['before-quit','will-quit','quit','window-all-closed','second-instance','ready','child-process-gone','render-process-gone'])app.on(e,(...a)=>say(e+' '+JSON.stringify(a.slice(1).filter(x=>x&&(x.reason||typeof x==='number')))));process.on('exit',c=>say('exit '+c));
 const primaryInstance = claimInstance();
 if (!primaryInstance) app.quit();
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });

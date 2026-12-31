@@ -1,0 +1,4 @@
+const {spawn}=require('node:child_process'),{profile,wait}=require('./kit.cjs'),path=require('node:path');
+const exe=require('electron'),desk=path.join(__dirname,'../..');
+function go(home,name,args=[]){const p=spawn(exe,[desk,`--user-data-dir=${home}`,...args]);const t=Date.now();p.stderr.on('data',d=>process.stdout.write(`[${name} +${Date.now()-t}] ${d}`));p.on('exit',(c,s)=>console.log(`[${name}] gone ${c} ${s} at ${Date.now()-t}`));return p;}
+(async()=>{for(const [gap,args] of [[0,[]],[500,[]],[500,['--inspect=0','--remote-debugging-port=0']],[3000,[]]]){console.log(`=== gap ${gap} ${args}`);const home=profile();const a=go(home,'first',args);await wait(7000);a.kill('SIGKILL');await new Promise(r=>a.once('exit',r));await wait(gap);const b=go(home,'second',args);await wait(9000);console.log('second alive',b.exitCode===null);b.kill('SIGKILL');await wait(1500);}process.exit(0);})();

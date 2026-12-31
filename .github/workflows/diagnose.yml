@@ -1,0 +1,14 @@
+name: Diagnose reopen
+on: {push: {branches: [diagnose-reopen]}}
+permissions: {contents: read}
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: desktop/package-lock.json}
+      - {run: npm ci --no-audit --no-fund, working-directory: desktop}
+      - {run: node tests/e2e/diag.cjs, working-directory: desktop}
+      - {run: node --test --test-name-pattern="a crash of the game" tests/e2e/play.e2e.cjs, working-directory: desktop}
