@@ -12,6 +12,15 @@ Game Boy, Game Boy Color and Game Boy Advance games open inside REVIVE. Nothing 
 - **Not used:** Snes9x, Genesis Plus GX and PicoDrive have non-commercial licences ([list](https://docs.libretro.com/development/licenses/)).
 - **Tests:** `npm test`, then `npm run test:app`, which plays real games in the real app.
 
+## GameCube and Wii, built in since 1.8.0
+
+- **Emulator:** the official Dolphin 2606a for Windows, unchanged, GPL-2.0-or-later. `desktop/scripts/get-dolphin.mjs` downloads it when the app is built and checks its SHA-256. It is a separate program inside `resources/engines/dolphin`.
+- **Start:** `src/core/dolphin.cjs` opens it straight into the game, full screen, without its own window, questions, statistics or updates. Esc stops the game.
+- **Files:** `src/core/discs.cjs` reads the console from the disc itself, so nobody has to choose.
+- **Saves:** each game has its own folder in the app's `saves` folder, named after the disc's contents. Only the memory card or Wii save part goes into backups and the cloud.
+- **Controls:** player one has the keyboard and the first controller together. Players two to four use controllers. A Wii Remote is not set up yet.
+- **Test:** `tests/e2e/dolphin.e2e.cjs` plays the free 240p Test Suite on the real Windows screen, with real key presses.
+
 The rest of this page is about the consoles that still use an emulator installed on the PC.
 
 ## Implemented
@@ -21,7 +30,7 @@ The rest of this page is about the consoles that still use an emulator installed
 - Launch arguments are assembled from approved adapters and passed as argument arrays to `spawn(..., {shell:false})`.
 - One unified REVIVE library for PC and console games, with artwork, favorites, playtime, save directory linking and optional WebDAV backups.
 - The Consoles page reflects missing engine/core files; GPU vendor identification is informational. Select graphics settings in each emulator, with Automatic as the initial default.
-- 13 systems: 3 built in, 10 through 6 separate emulators that are not bundled.
+- 13 systems: 5 built in, 8 through 5 separate emulators that are not bundled.
 
 ## Engine mapping (official sources)
 

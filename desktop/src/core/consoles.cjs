@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { readGame } = require('./roms.cjs');
+const { discKind, DISC_ENDINGS } = require('./discs.cjs');
 const ENGINES = Object.freeze({
   builtin:{label:'Built into REVIVE',url:'https://mgba.io/',description:'Nothing to install.',builtin:true},
   retroarch:{label:'RetroArch', url:'https://www.retroarch.com/', description:'Install the matching Libretro core in RetroArch first.'},
@@ -42,21 +43,27 @@ function validateContent(file,platform){
 function platformOf(file){
   const ext=path.extname(file).slice(1).toLowerCase();
   if(ext==='zip')return readGame(file).kind;
+  // GameCube and Wii discs say what they are inside the file.
+  if(DISC_ENDINGS.has(ext)){const disc=discKind(file);if(disc)return disc;}
   const hits=Object.entries(SYSTEMS).filter(([,system])=>system.ext.includes(ext)&&!system.basename);
   if(SYSTEMS.ps3.ext.includes(ext))return null;
   return hits.length===1?hits[0][0]:null;
 }
-const CONSOLE_ENDINGS=Object.freeze([...new Set(Object.values(SYSTEMS).flatMap(system=>system.ext))].filter(ext=>ext==='zip'||platformOf(`game.${ext}`)));
+const CONSOLE_ENDINGS=Object.freeze([...new Set(Object.values(SYSTEMS).flatMap(system=>system.ext))].filter(ext=>ext==='zip'||DISC_ENDINGS.has(ext)||platformOf(`game.${ext}`)));
 function importConsoleGame(file,platform,games){
   // Any of the three Game Boy buttons takes any Game Boy file.
   if(SYSTEMS[platform]?.engine==='builtin'&&typeof file==='string'){const own=platformOf(file);if(SYSTEMS[own]?.engine==='builtin')platform=own;}
+  else if(typeof file==='string'&&DISC_ENDINGS.has(path.extname(file).slice(1).toLowerCase())){
+    const disc=discKind(file);if(disc)platform=disc;
+    else if(SYSTEMS[platform]?.engine==='dolphin'&&fs.existsSync(file))throw Error('This file is damaged or is not a GameCube or Wii game.');
+  }
   const real=validateContent(file,platform);
   // The file itself says which Game Boy it is for, whatever its name or the button pressed.
   if(SYSTEMS[platform].engine==='builtin')platform=readGame(real).kind;
   const system=SYSTEMS[platform];
   const found=games.find(g=>g.kind==='emulated'&&g.platform===platform&&g.exe.toLowerCase()===real.toLowerCase());
   if(found)return {game:found,games,existed:true};
-  const name=system.basename?path.basename(path.dirname(real)):path.basename(real,path.extname(real)).replace(/[_-]/g,' ').trim();
+  const name=system.basename?path.basename(path.dirname(real)):path.basename(real,path.extname(real)).replace(/\.nkit$/i,'').replace(/[_-]/g,' ').trim();
   // File names often carry the region, such as "(USA)". The library shows only the name.
   const title=name.replace(/\s*[([][^)\]]*[)\]]/g,'').trim()||name;
   const game={id:crypto.randomUUID(),title,kind:'emulated',platform,emulatorId:system.engine,exe:real,root:path.dirname(real),saveDir:null,addedAt:new Date().toISOString(),minutes:0};
@@ -87,8 +94,9 @@ function buildLaunch(game,config,exists=fs.existsSync){
   }
   return {command,args,cwd:path.dirname(command),engine:system.engine};
 }
-function status(config,exists=fs.existsSync){
-  return Object.entries(ENGINES).map(([id,engine])=>({id,...engine,configured:!!engine.builtin||!!(config.emulatorPaths?.[id]&&exists(config.emulatorPaths[id])),path:config.emulatorPaths?.[id]||'',systems:Object.entries(SYSTEMS).filter(([,x])=>x.engine===id).map(([key,x])=>({id:key,label:x.label,coreConfigured:id==='retroarch'?!!(config.retroCores?.[key]&&exists(config.retroCores[key])):true}))}));
+/** `bundled` names the emulators that came with REVIVE, so nothing has to be connected for them. */
+function status(config,exists=fs.existsSync,bundled=[]){
+  return Object.entries(ENGINES).map(([id,engine])=>({id,...engine,...(bundled.includes(id)?{bundled:true}:{}),configured:!!engine.builtin||bundled.includes(id)||!!(config.emulatorPaths?.[id]&&exists(config.emulatorPaths[id])),path:config.emulatorPaths?.[id]||'',systems:Object.entries(SYSTEMS).filter(([,x])=>x.engine===id).map(([key,x])=>({id:key,label:x.label,coreConfigured:id==='retroarch'?!!(config.retroCores?.[key]&&exists(config.retroCores[key])):true}))}));
 }
 function gpuGuidance(gpu){const vendor=Number(gpu?.vendorId??0);const name=vendor===0x10de?'NVIDIA':vendor===0x1002?'AMD Radeon':vendor===0x8086?'Intel':'Unknown';return {vendor:name,renderer:'Automatic (recommended)',note:'Select Vulkan in the emulator only after confirming compatibility. This launcher does not override emulator graphics settings; performance is limited by CPU, GPU, drivers, and each game.'};}
 module.exports={ENGINES,SYSTEMS,platformOf,CONSOLE_ENDINGS,assertPlatform,validateContent,importConsoleGame,buildLaunch,status,gpuGuidance};

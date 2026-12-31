@@ -21,12 +21,20 @@ jobs:
         working-directory: desktop
       - run: npm run dist:win
         working-directory: desktop
+      # A free test disc (240p Test Suite, GPL) to play in the built-in GameCube emulator.
+      - name: Get the test disc
+        shell: bash
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/disc.zip" "https://sourceforge.net/projects/testsuite240p/files/OldFiles/Gamecube/GameCube-240pSuite-1.7.zip/download"
+          echo "ebe50b0afd36ee8ae499e751647c1eada4c5eb469d5340b1be109f68d151b781  $RUNNER_TEMP/disc.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/disc.zip" -d "$RUNNER_TEMP/disc"
       # Plays real games in the finished app, the way a person does.
       - name: Test the built app
         run: npm run test:app
         working-directory: desktop
         env:
           REVIVE_APP: ${{ github.workspace }}\desktop\dist\win-unpacked\REVIVE.exe
+          REVIVE_DISC: ${{ runner.temp }}\disc\GameCube-240pSuite-1.7.iso
           REVIVE_SHOTS: ${{ runner.temp }}\shots
       - uses: actions/upload-artifact@v4
         if: always()
