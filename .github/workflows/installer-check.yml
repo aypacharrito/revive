@@ -2,8 +2,6 @@ name: Installer check
 # Installs, updates, breaks and removes the real installer on Windows. Started by hand after the installer changes, because it uses about an hour of build time.
 on:
   workflow_dispatch:
-  push:
-    branches: [custom-installer]
 permissions:
   contents: read
 jobs:
