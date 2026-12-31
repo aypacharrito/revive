@@ -21,6 +21,7 @@ const { createPlayerHost, registerScheme } = require('./player.cjs');
 const { createMyCloud, createAsk } = require('./core/my-cloud.cjs');
 const { createCloudLibrary } = require('./core/cloud-library.cjs');
 const { readGame } = require('./core/roms.cjs');
+const dolphin = require('./core/dolphin.cjs');
 const { createUpdateService } = require('./update-service.cjs');
 const social = require('./core/social.cjs');
 const {DEFAULT_ORIGIN,currentOrigin,fetchPublicConfig}=require('./core/public-config.cjs');
@@ -173,6 +174,10 @@ function inspectAsync(game) {
 /** Folders that hold many things. A game found loose in one is never taken whole. */
 const sharedFolders = () => [...['home', 'desktop', 'documents', 'downloads', 'appData', 'userData', 'temp'].map(name => app.getPath(name)), ...['ProgramFiles', 'ProgramFiles(x86)', 'ProgramData', 'SystemRoot', 'PUBLIC', 'LOCALAPPDATA'].map(name => process.env[name])].filter(Boolean);
 const signedInAs = () => { try { return settings().socialSession ? currentSocialSession().user.id : null; } catch { return null; } };
+/** The GameCube and Wii emulator that came with REVIVE, or nothing in a copy built without it. */
+const ownDolphin = () => dolphin.dolphinIn(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..'));
+const playsWithOwnDolphin = game => game.kind === 'emulated' && SYSTEMS[game.platform]?.engine === 'dolphin' && !!ownDolphin();
+const discSaves = () => path.join(app.getPath('userData'), 'saves');
 function startCloud() {
   const shared = sharedFolders();
   mine = createCloudLibrary({
@@ -180,7 +185,7 @@ function startCloud() {
     account: signedInAs, games: listGames, write: list => writeLibrary(resolveFiles().library, list), shared,
     gamesFolder: path.join(app.getPath('home'), 'Revive Games'), backups: resolveFiles().backups, running: id => runningGames.has(id),
     // A built-in game always keeps its save in the same place, even before it was ever opened on this PC.
-    saveDirOf: game => { if (SYSTEMS[game.platform]?.engine !== 'builtin') return game.saveDir; try { return player.saveFolder(readGame(game.exe).print); } catch { return game.saveDir; } },
+    saveDirOf: game => { if (playsWithOwnDolphin(game)) { try { return dolphin.savesOf(discSaves(), game); } catch { return game.saveDir; } } if (SYSTEMS[game.platform]?.engine !== 'builtin') return game.saveDir; try { return player.saveFolder(readGame(game.exe).print); } catch { return game.saveDir; } },
     emit: state => stateEvent('mine:changed', state), changed: () => { stateEvent('library:changed'); covers?.run(); }
   });
 }
@@ -257,14 +262,14 @@ function register() {
   handle('social:respond',async(_e,id,accept)=>{const {config,session}=await socialAuth();return social.respond(config,session.access_token,id,accept);});
   handle('social:messages',async(_e,friendId)=>{const {config,session}=await socialAuth();return social.messages(config,session.access_token,session.user.id,friendId);});
   handle('social:send',async(_e,friendId,body)=>{const {config,session}=await socialAuth();return social.send(config,session.access_token,session.user.id,friendId,body);});
-  handle('library:list', () => listGames().map(game => ({ ...game, available: fs.existsSync(game.exe), platformLabel: SYSTEMS[game.platform]?.label || null, builtin: SYSTEMS[game.platform]?.engine === 'builtin' })));
+  handle('library:list', () => listGames().map(game => ({ ...game, available: fs.existsSync(game.exe), platformLabel: SYSTEMS[game.platform]?.label || null, builtin: SYSTEMS[game.platform]?.engine === 'builtin', bundled: playsWithOwnDolphin(game) })));
   handle('free:list', () => freeShelf(listGames()));
   handle('free:add', (_e, id) => {
     const result = addFreeGame(id, resolveFiles().freeGames, listGames());
     if (!result.existed) { writeLibrary(resolveFiles().library, result.games); covers.run(); }
     return result.game;
   });
-  handle('emulation:status',()=>({engines:emulatorStatus(settings()),systems:SYSTEMS}));
+  handle('emulation:status',()=>({engines:emulatorStatus(settings(),undefined,ownDolphin()?['dolphin']:[]),systems:SYSTEMS}));
   handle('emulation:gpu',async()=>{
     try {const data=await app.getGPUInfo('basic');
       const device=(data?.gpuDevice||[]).find(d=>[0x10de,0x1002,0x8086].includes(d.vendorId))||data?.gpuDevice?.[0]||{};
@@ -343,7 +348,7 @@ function register() {
   handle('library:scanFolder', async () => {
     const choice = await dialog.showOpenDialog(win, { title: 'Scan your installed game folder', properties: ['openDirectory'] });
     if (choice.canceled) return [];
-    return candidateExecutables(choice.filePaths[0], 3, CONSOLE_ENDINGS.filter(ext => ext !== 'zip')).map(exe => ({ exe, name: path.basename(exe) }));
+    return candidateExecutables(choice.filePaths[0], 3, CONSOLE_ENDINGS.filter(ext => ext !== 'zip')).filter(file => /\.exe$/i.test(file) || platformOf(file)).map(exe => ({ exe, name: path.basename(exe) }));
   });
   handle('library:addCandidate', (_e, file) => addGame(file));
   handle('library:remove', (_e, id) => {
@@ -366,7 +371,11 @@ function register() {
     if (game.away) throw Error('This game is in your cloud. Get it back first.');
     if (mine.busy(id)) throw Error('This game is still moving. Wait or pause it first.');
     if (!fs.existsSync(game.exe)) throw new Error('Game file missing. Please import again.');
-    const launch = game.kind === 'emulated' ? buildLaunch(game, settings()) : { command: game.exe, args: [], cwd: path.dirname(game.exe) };
+    let launch;
+    if (playsWithOwnDolphin(game)) {
+      launch = dolphin.launchWith(ownDolphin(), dolphin.prepare(discSaves(), game), game);
+      setGame(id, { saveDir: dolphin.savesOf(discSaves(), game) });
+    } else launch = game.kind === 'emulated' ? buildLaunch(game, settings()) : { command: game.exe, args: [], cwd: path.dirname(game.exe) };
     runningGames.add(id);
     stateEvent('game:session', { id, status: 'starting' });
     const notStarted = error => { runningGames.delete(id); stateEvent('game:session', { id, status: 'failed' }); throw error; };
@@ -374,12 +383,12 @@ function register() {
     const started = Date.now();
     const child = spawn(launch.command, launch.args, { cwd: launch.cwd, shell: false, windowsHide: false, stdio: 'ignore' });
     await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); }).catch(notStarted);
-    child.once('exit', () => sessionEnded(id, child.pid, started));
+    child.once('exit', () => { sessionEnded(id, child.pid, started); if (launch.own && win && !win.isDestroyed()) win.focus(); });
     sessionStarted(id, child.pid);
     return true;
   });
   handle('save:chooseDirectory', async (_e, id) => {
-    if (SYSTEMS[selectedGame(id).platform]?.engine === 'builtin') throw Error('This game saves by itself.');
+    if (SYSTEMS[selectedGame(id).platform]?.engine === 'builtin' || playsWithOwnDolphin(selectedGame(id))) throw Error('This game saves by itself.');
     const choice = await dialog.showOpenDialog(win, { title: 'Select this game’s save data directory', properties: ['openDirectory'] });
     if (choice.canceled) return null;
     return setGame(id, { saveDir: fs.realpathSync(choice.filePaths[0]) });
