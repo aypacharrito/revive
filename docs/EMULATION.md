@@ -12,6 +12,14 @@ Game Boy, Game Boy Color and Game Boy Advance games open inside REVIVE. Nothing 
 - **Not used:** Snes9x, Genesis Plus GX and PicoDrive have non-commercial licences ([list](https://docs.libretro.com/development/licenses/)).
 - **Tests:** `npm test`, then `npm run test:app`, which plays real games in the real app.
 
+## NES, built in since 1.9.0
+
+- **Emulator:** JSNES 3.1.0, unchanged, Apache-2.0. `player/nes.mjs` runs it in the same closed game window as the Game Boy games.
+- **Saves:** battery saves and the exact spot, in the same place and form as the Game Boy games.
+- **Two players:** the keyboard and the first controller are player one, the second controller is player two.
+- **Not every cartridge:** `roms.cjs` lists the boards it can play and says so for the others.
+- **Free game:** Falling by xram64 (MIT). DABG was left out because its maker asks not to have it bundled.
+
 ## GameCube and Wii, built in since 1.8.0
 
 - **Emulator:** the official Dolphin 2606a for Windows, unchanged, GPL-2.0-or-later. `desktop/scripts/get-dolphin.mjs` downloads it when the app is built and checks its SHA-256. It is a separate program inside `resources/engines/dolphin`.
@@ -30,13 +38,13 @@ The rest of this page is about the consoles that still use an emulator installed
 - Launch arguments are assembled from approved adapters and passed as argument arrays to `spawn(..., {shell:false})`.
 - One unified REVIVE library for PC and console games, with artwork, favorites, playtime, save directory linking and optional WebDAV backups.
 - The Consoles page reflects missing engine/core files; GPU vendor identification is informational. Select graphics settings in each emulator, with Automatic as the initial default.
-- 13 systems: 5 built in, 8 through 5 separate emulators that are not bundled.
+- 13 systems: 6 built in, 7 through 5 separate emulators that are not bundled.
 
 ## Engine mapping (official sources)
 
 | REVIVE system | Engine | Source/documentation | Launch model |
 | --- | --- | --- | --- |
-| NES/SNES/Genesis/N64 | RetroArch | https://docs.libretro.com/guides/cli-intro/ | retroarch.exe -L core.dll game.ext |
+| SNES/Genesis/N64 | RetroArch | https://docs.libretro.com/guides/cli-intro/ | retroarch.exe -L core.dll game.ext |
 | PS1 | DuckStation | https://github.com/stenzek/duckstation/wiki/Command-Line-Arguments | duckstation.exe -batch -fullscreen -- game.cue |
 | PS2 | PCSX2 | https://pcsx2.net/docs/advanced/cli/ | pcsx2-qt.exe -batch -fullscreen -- game.iso |
 | PS3 | RPCS3 | https://rpcs3.net/ | rpcs3.exe --no-gui EBOOT.BIN (may require format-specific configuration; test with your game) |

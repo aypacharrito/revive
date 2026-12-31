@@ -32,6 +32,17 @@
       "source": "https://github.com/Sanqui/2048-gb",
       "about": "Slide the tiles and join the numbers.",
       "sha256": "3ea2376b15b34bd26b10e6b31d2753bf8b086098dbdb5ee84d9c0f03d66d3d7f"
+    },
+    {
+      "id": "falling",
+      "title": "Falling",
+      "platform": "nes",
+      "file": "falling.nes",
+      "maker": "xram64",
+      "license": "MIT",
+      "source": "https://github.com/xram64/falling-nes",
+      "about": "Dodge what comes at you while you fall, and try to last.",
+      "sha256": "e22b947542c2d7e595bf84725b333be7af8189c5965b9c53e356a249c7d79943"
     }
   ]
 }

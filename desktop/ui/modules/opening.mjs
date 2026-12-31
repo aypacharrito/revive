@@ -3,7 +3,7 @@
 const SHORTEST=1500,COLUMNS=9,PER_COLUMN=4;
 export function createOpening(root=document,now=()=>performance.now()){
  const el=root.querySelector('#opening'),wall=root.querySelector('#openingWall');
- if(!el)return {pictures(){},name(){},progress(){},done(){}};
+ if(!el)return {skip(){return false;},pictures(){},name(){},progress(){},done(){}};
  const began=now();let shown=[],ready=false,over=false,timer=0;
  function end(){
   if(over)return;over=true;clearTimeout(timer);
@@ -24,6 +24,8 @@ export function createOpening(root=document,now=()=>performance.now()){
   wall.classList.add('visible');
  }
  return {
+  /** True when the opening was still there, and this press ended it. */
+  skip(){if(over)return false;end();return true;},
   pictures(list){const next=list.filter(Boolean).slice(0,COLUMNS*PER_COLUMN);if(over||!next.length||next.length===shown.length)return;shown=next;draw();},
   name(text){const target=root.querySelector('#openingName');if(target&&text)target.textContent=text;},
   progress(done,total){const bar=root.querySelector('#openingBar');if(bar)bar.value=total?Math.round(100*done/total):100;},

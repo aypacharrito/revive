@@ -38,3 +38,12 @@ test('it opens again on the game that was open, and a press skips the opening',a
     await run.library.waitForFunction(()=>document.querySelector('.game-hero h1')?.textContent==='Game 2');
   }finally{await run.app.close();}
 });
+test('a click still counts when the page changes while the button is held down',async()=>{
+  const {app,library}=await launch(profile());
+  try{
+    await library.click('[data-view=catalog]');const card=library.locator('.get-card',{hasText:'Falling'});await library.waitForTimeout(1500);await card.locator('[data-action=free-add]').scrollIntoViewIfNeeded();const box=await card.locator('[data-action=free-add]').boundingBox();
+    await library.mouse.move(box.x+box.width/2,box.y+box.height/2);await library.mouse.down();
+    await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.send('game:session',{id:'none',status:'stopped'}));await library.waitForTimeout(200);
+    await library.mouse.up();await card.locator('[data-action=play-recent]').waitFor({timeout:8000});
+  }finally{await app.close().catch(()=>{});}
+});

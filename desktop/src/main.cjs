@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, nativeTheme, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeTheme, safeStorage, screen, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { spawn } = require('node:child_process');
@@ -22,6 +22,7 @@ const { createMyCloud, createAsk } = require('./core/my-cloud.cjs');
 const { createCloudLibrary } = require('./core/cloud-library.cjs');
 const { readGame } = require('./core/roms.cjs');
 const dolphin = require('./core/dolphin.cjs');
+const { SMALLEST, fitPlace, readPlace, keepPlace, createCrashGuard, overall } = require('./core/window-place.cjs');
 const { createUpdateService } = require('./update-service.cjs');
 const social = require('./core/social.cjs');
 const {DEFAULT_ORIGIN,currentOrigin,fetchPublicConfig}=require('./core/public-config.cjs');
@@ -44,6 +45,7 @@ const stateEvent = (channel, payload) => { if (win && !win.isDestroyed()) win.we
 const resolveFiles = () => ({
   library: path.join(app.getPath('userData'), 'games.json'),
   settings: path.join(app.getPath('userData'), 'settings.json'),
+  window: path.join(app.getPath('userData'), 'window.json'),
   backups: path.join(app.getPath('userData'), 'backups'),
   artwork: path.join(app.getPath('userData'), 'artwork'),
   downloadHistory: path.join(app.getPath('userData'), 'downloads.json'),
@@ -174,6 +176,12 @@ function inspectAsync(game) {
 /** Folders that hold many things. A game found loose in one is never taken whole. */
 const sharedFolders = () => [...['home', 'desktop', 'documents', 'downloads', 'appData', 'userData', 'temp'].map(name => app.getPath(name)), ...['ProgramFiles', 'ProgramFiles(x86)', 'ProgramData', 'SystemRoot', 'PUBLIC', 'LOCALAPPDATA'].map(name => process.env[name])].filter(Boolean);
 const signedInAs = () => { try { return settings().socialSession ? currentSocialSession().user.id : null; } catch { return null; } };
+/** Where this account's updates are, once the site has said that it may have them. */
+async function signedInFeed() {
+  const { session } = await socialAuth(), url = `${catalogOrigin(settings().catalogUrl || DEFAULT_ORIGIN)}/api/release/`;
+  const answer = await fetch(`${url}latest.yml`, { headers: { Authorization: `Bearer ${session.access_token}` }, redirect: 'manual', signal: AbortSignal.timeout(9000) });
+  return answer.status === 302 ? { url, token: session.access_token } : null;
+}
 /** The GameCube and Wii emulator that came with REVIVE, or nothing in a copy built without it. */
 const ownDolphin = () => dolphin.dolphinIn(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..'));
 const playsWithOwnDolphin = game => game.kind === 'emulated' && SYSTEMS[game.platform]?.engine === 'dolphin' && !!ownDolphin();
@@ -242,7 +250,7 @@ function register() {
     const r=await social.signIn(await socialConfig(),email,password);
     if(!r?.access_token || !r?.user?.id)throw Error('Sign in did not return a valid account. Verify your email.');
     saveSocialSession({access_token:r.access_token,refresh_token:r.refresh_token,user:r.user,expiresAt:Date.now()+r.expires_in*1000});
-    mine.refresh().catch(()=>{});
+    mine.refresh().catch(()=>{});void updates.check();
     return {id:r.user.id,email:r.user.email};
   });
   handle('social:signout',()=>{
@@ -296,7 +304,7 @@ function register() {
   handle('emulation:import',async(_e,platform)=>{
     if(!Object.hasOwn(SYSTEMS,platform))throw Error('Unsupported console.');
     const system=SYSTEMS[platform];
-    const chosen=await dialog.showOpenDialog(win,{title:`Import your own ${system.label} game file`,properties:['openFile'],filters:[{name:`${system.label} content`,extensions:system.engine==='builtin'?['gb','gbc','gba','zip']:system.ext}]});
+    const chosen=await dialog.showOpenDialog(win,{title:`Import your own ${system.label} game file`,properties:['openFile'],filters:[{name:`${system.label} content`,extensions:system.engine==='builtin'?['gb','gbc','gba','nes','zip']:system.ext}]});
     if(chosen.canceled)return null;
     const result=importConsoleGame(chosen.filePaths[0],platform,listGames());
     if(!result.existed){writeLibrary(resolveFiles().library,result.games);covers.run();}
@@ -433,7 +441,7 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 if (primaryInstance) app.whenReady().then(() => {
   downloads = createDownloadManager({
     file: resolveFiles().downloadHistory, folder: resolveFiles().downloads,
-    emit: payload => stateEvent('download:changed', payload),
+    emit: payload => { stateEvent('download:changed', payload); if (downloads && win && !win.isDestroyed()) win.setProgressBar(overall(downloads.list())); },
     resolveCatalog: async id => {
       const origin = catalogOrigin(settings().catalogUrl || DEFAULT_ORIGIN);
       const response = await fetch(`${origin}/api/catalog-download?id=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(15000), redirect: 'error' });
@@ -442,7 +450,7 @@ if (primaryInstance) app.whenReady().then(() => {
       return validateDownload(item, { allowSignedR2: true });
     }
   });
-  updates = createUpdateService({ app, sessions:gameSessions, emit: state => stateEvent('updates:state', state) });
+  updates = createUpdateService({ app, sessions:gameSessions, signedInFeed, emit: state => stateEvent('updates:state', state) });
   covers = createCoverService({ list: listGames, update: setGame, root: () => resolveFiles().artwork, changed: () => stateEvent('library:changed') });
   const starts = new Map();
   player = createPlayerHost({
@@ -460,7 +468,19 @@ if (primaryInstance) app.whenReady().then(() => {
   register();
   const titleBar = () => nativeTheme.shouldUseDarkColors ? {color:'#0c1325',symbolColor:'#f4f6fb',height:55} : {color:'#e0e8f6',symbolColor:'#0f1930',height:55};
   nativeTheme.on('updated', () => { if (win && !win.isDestroyed() && process.platform !== 'darwin') win.setTitleBarOverlay(titleBar()); });
-  win = new BrowserWindow({ width: 1440, height: 900, minWidth: 960, minHeight: 650, backgroundColor: nativeTheme.shouldUseDarkColors ? '#111a30' : '#edf2fb', title: 'REVIVE', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: titleBar(), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const main = screen.getPrimaryDisplay(), { maximized, ...place } = fitPlace(readPlace(resolveFiles().window), [main, ...screen.getAllDisplays().filter(item => item.id !== main.id)].map(item => item.workArea));
+  win = new BrowserWindow({ ...place, minWidth: SMALLEST.width, minHeight: SMALLEST.height, backgroundColor: nativeTheme.shouldUseDarkColors ? '#111a30' : '#edf2fb', title: 'REVIVE', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: titleBar(), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  if (maximized) win.maximize();
+  keepPlace(win, resolveFiles().window);
+  const mayReopen = createCrashGuard();
+  win.webContents.on('render-process-gone', async (_event, details) => {
+    if (leaving || details.reason === 'clean-exit' || win.isDestroyed()) return;
+    if (!mayReopen()) {
+      const { response } = await dialog.showMessageBox(win, { type: 'error', message: 'REVIVE keeps closing its library.', detail: 'Your games and saves are safe.', buttons: ['Try again', 'Close REVIVE'], defaultId: 0, cancelId: 1, noLink: true });
+      if (response) { app.quit(); return; }
+    }
+    if (!win.isDestroyed()) win.webContents.reload();
+  });
   win.webContents.setWindowOpenHandler(({url})=>{
     try{const parsed=new URL(url);if(parsed.protocol==='https:'&&['www.nexusmods.com','www.xbox.com','steamdb.info','www.retroarch.com','retroarch.com','www.duckstation.org','duckstation.org','pcsx2.net','www.pcsx2.net','rpcs3.net','www.rpcs3.net','xemu.app','www.xemu.app','dolphin-emu.org','www.dolphin-emu.org','buy.stripe.com','donate.stripe.com','github.com','mgba.io'].includes(parsed.hostname))shell.openExternal(url);}catch{}
     return {action:'deny'};

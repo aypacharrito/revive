@@ -54,7 +54,7 @@ test('a controller plays, opens the menu, chooses in it, and unplugging it pause
     await wait(500);const title=await picture(run.app);await tap(9);await wait(600);const begun=await picture(run.app);assert.ok(!begun.equals(title));
     for(const at of [13,15,13,14])await tap(at);assert.ok(!(await picture(run.app)).equals(begun),'the D-pad did nothing');
     await tap(16);assert.equal(await game.isVisible('#menu'),true);assert.equal(await game.evaluate(()=>document.activeElement.id),'resume');
-    await tap(13);await tap(13);await tap(13);assert.equal(await game.evaluate(()=>document.activeElement.id),'sound');await tap(0);assert.equal(await game.getAttribute('#sound','aria-pressed'),'false');
+    for(let i=0;i<4;i++)await tap(13);assert.equal(await game.evaluate(()=>document.activeElement.id),'sound');await tap(0);assert.equal(await game.getAttribute('#sound','aria-pressed'),'false');
     await tap(1);assert.equal(await game.isVisible('#menu'),false);
     await game.evaluate(()=>{window.plugged=false;});await game.waitForSelector('#menu:not([hidden])');assert.match(await game.textContent('#note'),/disconnected/);
   }finally{await run.app.close();}

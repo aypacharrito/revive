@@ -12,10 +12,10 @@ const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 const me='12345678-1234-4123-8123-123456789abc',friend='12345678-1234-4123-8123-123456789def',stranger='12345678-1234-4123-8123-123456789aaa';
 const tokens={['A'.repeat(30)]:me,['B'.repeat(30)]:friend};
 const as=id=>({Authorization:'Bearer '+Object.keys(tokens).find(key=>tokens[key]===id)});
-const secrets={OPENAI_API_KEY:'sk-SECRETVALUE',R2_ACCOUNT_ID:'a'.repeat(32),R2_ACCESS_KEY_ID:'keyid',R2_SECRET_ACCESS_KEY:'SECRETVALUE',R2_BUCKET:'games',
+const secrets={REVIVE_RELEASES_TOKEN:'ghtoken-SECRETVALUE',OPENAI_API_KEY:'sk-SECRETVALUE',R2_ACCOUNT_ID:'a'.repeat(32),R2_ACCESS_KEY_ID:'keyid',R2_SECRET_ACCESS_KEY:'SECRETVALUE',R2_BUCKET:'games',
  SUPABASE_URL:'https://sample.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_TESTKEY_LONG_ENOUGH',REVIVE_OWNER_TOKEN:'OWNER-SECRETVALUE-123456789',REVIVE_AI_REQUESTS_PER_HOUR:'3',REVIVE_COVERS_PER_HOUR:'2',PRIVATE_CLOUD_ACCOUNTS:'Owner@example.com',PRIVATE_CLOUD_GB:'0.000001'};
 const bucket=new Map(),outside=[];
-let storageDown=false;
+let storageDown=false,githubDown=false;
 const put=(key,body,at=Date.now())=>bucket.set(key,{body,at,etag:`"${createHash('md5').update(body).digest('hex')}"`});
 const xml=(status,body)=>new Response(body,{status,headers:{'Content-Type':'application/xml'}});
 
@@ -47,7 +47,14 @@ async function outboundService(request){
   if(url.pathname==='/auth/v1/user')return Response.json({id,email:id===me?'owner@example.com':'friend@example.com',email_confirmed_at:'2026-01-01'});
   if(url.pathname==='/rest/v1/friend_requests')return Response.json([{sender_id:me,recipient_id:friend,status:'accepted'},{sender_id:stranger,recipient_id:me,status:'pending'}]);
  }
- if(url.host==='api.github.com')return Response.json([{tag_name:'v1',assets:[{name:'REVIVE-Setup-1.4.0.exe',size:9e7,browser_download_url:'https://github.com/aypacharrito/revive/releases/download/v1/REVIVE-Setup-1.4.0.exe'}]}]);
+ if(url.host==='api.github.com'){
+  assert.equal(request.headers.get('authorization'),'Bearer ghtoken-SECRETVALUE');
+  const latest={assets:[{id:7,name:'latest.yml'},{id:8,name:'REVIVE-Setup-2.0.0.exe',size:9e7},{id:9,name:'notes.txt'}]};
+  if(url.pathname.endsWith('/releases/latest'))return Response.json(latest);
+  if(url.pathname.endsWith('/releases/tags/v2.0.0'))return Response.json(latest);
+  if(/\/assets\/[78]$/.test(url.pathname))return new Response(null,{status:302,headers:{Location:githubDown?'https://attacker.example/x':`https://release-assets.githubusercontent.com/file${url.pathname.slice(-1)}?signature=SHORT`}});
+  return Response.json({},{status:404});
+ }
  if(url.host==='api.openai.com'){
   assert.equal(request.headers.get('authorization'),'Bearer sk-SECRETVALUE');
   if(url.pathname==='/v1/images/generations')return Response.json({data:[{b64_json:'QUJD'}]});
@@ -70,7 +77,7 @@ test('website, /download and its headers are served',async()=>{
  assert.equal(await home.text(),readFileSync(path.join(root,'public/index.html'),'utf8'));
  assert.equal(home.headers.get('x-content-type-options'),'nosniff');
  assert.match(home.headers.get('content-security-policy'),/frame-ancestors 'self'/);
- const download=await call('/download');assert.equal(download.status,200);assert.match(await download.text(),/id="installer-link"/);
+ const download=await call('/download');assert.equal(download.status,200);assert.match(await download.text(),/id="sign-in"/);
  assert.equal((await call('/no-such-page')).status,404);
 });
 test('only the known API routes answer',async()=>{
@@ -153,8 +160,7 @@ test('bad or huge requests are refused',async()=>{
  assert.equal((await call('/api/diagnose',{method:'POST',headers:{'Content-Type':'application/json',...as(me)},body:'{oops'})).status,400);
  assert.equal((await call('/api/diagnose',{method:'POST',headers:as(me),body:'x'.repeat(1100000)})).status,413);
 });
-test('installer comes from GitHub, donations stay off until set, and Vercel and Upstash are never contacted',async()=>{
- assert.equal((await (await call('/api/installer')).json()).release.tag_name,'v1');
+test('donations stay off until set, and Vercel and Upstash are never contacted',async()=>{
  assert.deepEqual(await (await call('/api/donation-config')).json(),{enabled:false,url:''});
  assert.equal(outside.some(line=>/vercel|upstash/i.test(line)),false);
  assert.doesNotMatch(readFileSync(path.join(root,'dist/index.js'),'utf8'),/vercel\.app|upstash/i);
@@ -196,4 +202,15 @@ test('removing a game empties its folder and nothing else',async()=>{
  const other=`private/${friend}/${gid}/game.json`;put(other,'{}');const before=[...bucket.keys()].filter(key=>!key.startsWith(`private/${me}/`)).length;
  assert.equal((await mine('remove',{id:gid})).status,200);
  assert.equal([...bucket.keys()].some(key=>key.startsWith(`private/${me}/`)),false);assert.equal([...bucket.keys()].length,before);assert.equal((await mine('download',{id:gid})).status,404);
+});
+
+test('only people on the list can download REVIVE or its updates',async()=>{
+ const get=(name,headers={})=>call('/api/release/'+name,{headers,redirect:'manual'});
+ for(const name of ['installer','latest.yml','REVIVE-Setup-2.0.0.exe']){assert.equal((await get(name)).status,401);assert.equal((await get(name,{Authorization:'Bearer '+'Z'.repeat(30)})).status,401);assert.equal((await get(name,as(friend))).status,403);}
+ const file=await (await get('installer',as(me))).json();assert.deepEqual(file,{version:'2.0.0',size:9e7,url:'https://release-assets.githubusercontent.com/file8?signature=SHORT'});
+ const feed=await get('latest.yml',as(me));assert.equal(feed.status,302);assert.match(feed.headers.get('Location'),/file7/);assert.equal(feed.headers.get('Cache-Control'),'no-store');
+ assert.equal((await get('REVIVE-Setup-2.0.0.exe',as(me))).status,302);
+ for(const name of ['','notes.txt','REVIVE-Setup-9.9.9.exe','REVIVE-Setup-2.0.0.exe.blockmap','../releases','..%2f..%2fuser','latest.yml/x'])assert.equal((await get(name,as(me))).status,404,name);
+ assert.equal((await call('/api/health/extra')).status,404);assert.equal((await call('/api/installer')).status,404);
+ githubDown=true;const wrong=await get('latest.yml',as(me));githubDown=false;assert.equal(wrong.status,503);assert.equal(wrong.headers.get('Location'),null);assert.doesNotMatch(await wrong.text(),/SECRET|attacker/);
 });

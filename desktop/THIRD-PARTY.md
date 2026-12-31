@@ -11,6 +11,13 @@ REVIVE uses the package `@thenick775/mgba-wasm` 2.7.1 as it was published, witho
 
 It contains inih (BSD 3-clause, below), SDL 2 (zlib licence, Copyright 1997 to 2026 Sam Lantinga), zlib (Copyright 1995 to 2026 Jean-loup Gailly and Mark Adler), libpng (Copyright 1995 to 2026 The PNG Reference Library Authors), Emscripten (MIT, Copyright 2010 to 2026 Emscripten authors), and the LZMA SDK, MurmurHash3 and SQLite, which are public domain.
 
+## JSNES
+
+Plays NES games. Copyright Ben Firshman and the JSNES contributors. REVIVE uses the package `jsnes` 3.1.0 as it was published, without changes.
+
+- Licence: Apache License 2.0. The text is in `node_modules/jsnes/LICENSE` and at https://www.apache.org/licenses/LICENSE-2.0
+- Source code: https://github.com/bfirsh/jsnes
+
 ## Dolphin
 
 Plays GameCube and Wii games. Copyright 2003 to 2026 Dolphin Emulator Project.

@@ -8,6 +8,13 @@ The updater uses the `electron-builder` GitHub provider. The **current build tar
 
 Only the app updates. Its library JSON, emulator paths, settings, artwork, backups, and imported game files are stored in the Windows user profile or their original directories, not the app installation folder. This is why the project MUST NOT move game content into `desktop/` or installed `resources/`.
 
+## Signed-in downloads and updates (since 1.10.0)
+
+- `/api/release/installer` gives the website a short-lived download address. `/api/release/latest.yml` and the setup files are the update feed. Both need a sign-in from an account in `REVIVE_PEOPLE` or `PRIVATE_CLOUD_ACCOUNTS`.
+- The files stay in GitHub releases. The server reads them with `REVIVE_RELEASES_TOKEN` (fine-grained, this repository only, Contents: Read-only), so the repository can be private.
+- The app uses this feed when it is signed in and the site answers. Otherwise it uses the public GitHub releases, which stop answering once the repository is private.
+- `tests/update/real-update.cjs` proves the whole way on Windows with a stand-in site.
+
 ## Important limits
 
 - Double-clicking `RUN_NOW.bat` starts the *developer/source* build. This does **not** auto-update from GitHub Releases. Use GitHub Desktop `Fetch origin` / `Pull origin` to get source changes, then rerun the batch file. The batch file installs new Electron dependencies if needed.
