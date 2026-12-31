@@ -5,8 +5,8 @@ const {test}=require('node:test');const assert=require('node:assert/strict');con
 const {launch,choose,profile,until,wait}=require('./kit.cjs');
 const {running,look,press,front,windows,stop}=require('./screen.cjs');
 const NAME='PPSSPPWindows64',GAME=path.join(__dirname,'..','psp-test','revive-test.iso');
-/** The color most of the screen has: red, green, blue or yellow in this game. */
-const main=seen=>{const count={};for(const argb of seen){const [r,g,b]=[argb>>16&255,argb>>8&255,argb&255],name=r>150&&g>130&&b<110?'yellow':r>150&&g<90?'red':g>150&&b<110?'green':b>150&&r<90?'blue':'other';count[name]=(count[name]||0)+1;}const [name,times]=Object.entries(count).sort((a,b)=>b[1]-a[1])[0];return times/seen.length>.75?name:`mixed ${JSON.stringify(count)}`;};
+/** The color most of the screen has (the rest is black bars on a square screen): red, green, blue or yellow in this game. */
+const main=seen=>{const count={};for(const argb of seen){const [r,g,b]=[argb>>16&255,argb>>8&255,argb&255],name=r>150&&g>130&&b<110?'yellow':r>150&&g<90?'red':g>150&&b<110?'green':b>150&&r<90?'blue':'other';count[name]=(count[name]||0)+1;}const [name,times]=Object.entries(count).sort((a,b)=>b[1]-a[1])[0];return times/seen.length>.7?name:`mixed ${JSON.stringify(count)}`;};
 test('a PSP game opens from the library, plays full screen, saves, and Esc comes back',{skip:process.platform!=='win32'&&'PPSSPP comes with the Windows app',timeout:240000},async()=>{
   const home=profile(),{app,library}=await launch(home);
   const start=async picture=>{await library.locator('[data-action=play]').first().click();await until(()=>running(NAME)===1,'the game to start',30000);let seen;await until(()=>{seen=main(look(picture));return seen!=='other'&&!seen.startsWith('mixed');},'a picture from the game',60000).catch(error=>{throw Error(`${error.message}: ${seen}\n${windows()}`);});return seen;};
