@@ -384,7 +384,16 @@ function register() {
     return json.advice || 'No advice returned.';
   });
 }
-const primaryInstance = app.requestSingleInstanceLock();
+// Right after a crash or a forced close, Windows can hold the old copy's lock for a moment. Ask again before giving up,
+// so opening Revive straight away works instead of doing nothing.
+function claimInstance(tries = 8) {
+  while (!app.requestSingleInstanceLock()) {
+    if (--tries <= 0) return false;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
+  }
+  return true;
+}
+const primaryInstance = claimInstance();
 if (!primaryInstance) app.quit();
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 if (primaryInstance) app.whenReady().then(() => {
