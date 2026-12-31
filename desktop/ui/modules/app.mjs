@@ -52,12 +52,16 @@ async function refreshLibrary({background=false,onCover=()=>{}}={}){
  if(!background||(['library','game','profile'].includes(s.view)&&!document.activeElement?.closest('#profileForm')))render({retainScroll:background});else renderShelf();
 }
 let shelfNow='',sheetNow='';
-/** The list on the left. It is only drawn again when something in it changed. */
+/** The list on the left. It is only drawn again when something in it changed. Which row is open is marked without drawing it again. */
 function renderShelf(){
- const markup=shelfView(s);if(markup===shelfNow)return;
- const list=$('#shelfList'),held=list.contains(document.activeElement)?document.activeElement.dataset:null;
- shelfNow=markup;list.innerHTML=markup;
- if(held)list.querySelector(held.id?`[data-id="${CSS.escape(held.id)}"]`:`[data-view="${held.view}"]`)?.focus({preventScroll:true});
+ const list=$('#shelfList'),markup=shelfView(s);
+ if(markup!==shelfNow){
+  const held=list.contains(document.activeElement)?document.activeElement.dataset:null;
+  shelfNow=markup;list.innerHTML=markup;
+  if(held)list.querySelector(held.id?`[data-id="${CSS.escape(held.id)}"]`:`[data-view="${held.view}"]`)?.focus({preventScroll:true});
+ }
+ const open=list.querySelector(s.view==='game'?`[data-id="${CSS.escape(s.selected||'')}"]`:`[data-view="${s.view}"]`),before=list.querySelector('[aria-current]');
+ if(open!==before){before?.removeAttribute('aria-current');open?.setAttribute('aria-current','page');}
 }
 function renderSheet(){
  const sheet=$('#sheet'),markup=s.props&&selectGame()?propertiesView(s):'';if(markup===sheetNow)return;
@@ -210,7 +214,9 @@ async function performAction(e){
  }catch(err){toast(err?.message||String(err),'error');}
 }
 document.addEventListener('click',e=>{performAction(e).catch(err=>toast(err.message||String(err),'error'));});
-document.addEventListener('input',e=>{if(e.target.id==='search'){s.search=e.target.value;if(s.view==='library')render({retainScroll:true});else renderShelf();}});
+// While someone types, the best results show at once and a long list follows a moment later.
+let rest=0;
+document.addEventListener('input',e=>{if(e.target.id==='search'){s.search=e.target.value;s.few=true;const draw=()=>{if(s.view==='library')render({retainScroll:true});else renderShelf();};draw();s.few=false;clearTimeout(rest);rest=setTimeout(draw,150);}});
 document.addEventListener('change',e=>{if(['sort','platform'].includes(e.target.id)){s[e.target.id]=e.target.value;saveLibraryPreferences();render({retainScroll:true});}});
 document.addEventListener('submit',async e=>{
  const id=e.target.id;if(!['cloudForm','aiForm','downloadForm','renameForm','socialSettingsForm','catalogSettingsForm','socialAuthForm','friendInviteForm','messageForm','profileForm'].includes(id))return;e.preventDefault();const body=Object.fromEntries(new FormData(e.target).entries());

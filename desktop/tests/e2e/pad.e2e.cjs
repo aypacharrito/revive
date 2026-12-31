@@ -58,10 +58,10 @@ test('only a controller: pages, search by typing, a game, Properties, a form tha
 test('the library comes back by itself after a crash, and the window opens where it was',async()=>{
   const home=profile();fill(home,5);let run=await launch(home);
   try{
-    await run.app.evaluate(({BrowserWindow})=>{const window=BrowserWindow.getAllWindows()[0];window.setBounds({x:40,y:30,width:1100,height:700});});await wait(700);
+    await run.app.evaluate(({BrowserWindow})=>{const window=BrowserWindow.getAllWindows()[0];window.setBounds({x:20,y:20,width:980,height:670});});await wait(700);
     await run.app.evaluate(({BrowserWindow})=>new Promise(done=>{const {webContents}=BrowserWindow.getAllWindows()[0];webContents.once('did-finish-load',()=>done());webContents.forcefullyCrashRenderer();}));
     const count=()=>run.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.executeJavaScript(`document.querySelectorAll('.shelf-row[data-id]').length`).catch(()=>0));await until(async()=>await count()===5,'the games after the crash');
-    await run.app.close();const kept=JSON.parse(fs.readFileSync(path.join(home,'window.json'),'utf8'));assert.equal(kept.width,1100);assert.equal(kept.maximized,false);
+    await run.app.close();const kept=JSON.parse(fs.readFileSync(path.join(home,'window.json'),'utf8'));assert.equal(kept.width,980);assert.equal(kept.maximized,false);
     run=await launch(home);const now=await run.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getNormalBounds());for(const key of ['x','y','width','height'])assert.ok(Math.abs(now[key]-kept[key])<=2,`${key}: ${now[key]} was ${kept[key]}`);
     await run.app.close();fs.writeFileSync(path.join(home,'window.json'),JSON.stringify({x:90000,y:90000,width:1200,height:800,maximized:false}));run=await launch(home);
     assert.ok(await run.app.evaluate(({BrowserWindow,screen})=>{const b=BrowserWindow.getAllWindows()[0].getBounds(),a=screen.getDisplayMatching(b).workArea;return b.x<a.x+a.width&&b.y<a.y+a.height&&b.x+b.width>a.x;}));
