@@ -34,7 +34,8 @@ function importExecutable(file, games) {
   const game = { id: crypto.randomUUID(), title, compatibilityId: knownName?.toLowerCase() || null, exe: real, root: path.dirname(real), saveDir: null, addedAt: new Date().toISOString(), minutes: 0 };
   return { games: [game, ...games], game, existed: false };
 }
-function candidateExecutables(folder, depthLimit = 3) {
+function candidateExecutables(folder, depthLimit = 3, endings = []) {
+  const isGame = name => /\.exe$/i.test(name) ? !IGNORED_EXES.test(name) : endings.includes(path.extname(name).slice(1).toLowerCase());
   const found = [];
   const queue = [{ dir: fs.realpathSync(folder), depth: 0 }];
   let walked = 0;
@@ -48,7 +49,7 @@ function candidateExecutables(folder, depthLimit = 3) {
       if (item.isSymbolicLink()) continue;
       const full = path.join(dir, item.name);
       if (item.isDirectory() && depth < depthLimit && !/^(redist|_commonredist|support|installer|updates|backup)$/i.test(item.name)) queue.push({ dir: full, depth: depth + 1 });
-      if (item.isFile() && /\.exe$/i.test(item.name) && !IGNORED_EXES.test(item.name)) found.push(full);
+      if (item.isFile() && isGame(item.name)) found.push(full);
     }
   }
   return found;

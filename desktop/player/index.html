@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>REVIVE</title><link rel="stylesheet" href="player.css"></head>
+<body>
+<canvas id="screen" width="240" height="160" hidden></canvas>
+<div id="menu" class="menu" role="dialog" aria-modal="true" aria-labelledby="title" hidden>
+ <div class="panel">
+  <h1 id="title"></h1>
+  <div class="choices">
+   <button type="button" id="resume">Resume</button>
+   <button type="button" id="restart">Start from the title</button>
+   <button type="button" id="fullscreen" aria-pressed="false">Full screen</button>
+   <button type="button" id="sound" aria-pressed="true">Sound</button>
+   <button type="button" id="exit">Back to library</button>
+  </div>
+  <dl id="keys"></dl>
+ </div>
+</div>
+<p id="note" role="status" hidden></p>
+<script type="module" src="player.mjs"></script>
+</body></html>

@@ -1,5 +1,19 @@
 # REVIVE console emulation architecture · October 10, 2026
 
+## Built in since 1.5.0 (December 31, 2026)
+
+Game Boy, Game Boy Color and Game Boy Advance games open inside REVIVE. Nothing is installed or connected.
+
+- **Emulator:** mGBA through `@thenick775/mgba-wasm` 2.7.1, unchanged, MPL-2.0. Credits, licence and exact source are in `desktop/THIRD-PARTY.md`. It carries its own replacement for the console's system file, so none is needed.
+- **Window:** `src/player.cjs` opens each game in its own sandboxed window with a private address (`revive-play://`), no internet, no permissions and ten calls of its own. The library's calls refuse it.
+- **Files:** `src/core/roms.cjs` checks the header, size and length before anything runs, and takes a game out of a zip in memory.
+- **Saves:** `src/core/game-saves.cjs` keeps `game.sav` and the exact spot in the app's `saves` folder, named after the game's contents. It writes a new file and swaps it in. A RetroArch save beside the game or in RetroArch's own folder is copied in the first time.
+- **Free games:** `desktop/free-games/games.json` lists maker, licence, source and SHA-256. A game goes in only when its code, art and music all allow it. MeteoRain was left out because its music is non-commercial.
+- **Not used:** Snes9x, Genesis Plus GX and PicoDrive have non-commercial licences ([list](https://docs.libretro.com/development/licenses/)).
+- **Tests:** `npm test`, then `npm run test:app`, which plays real games in the real app.
+
+The rest of this page is about the consoles that still use an emulator installed on the PC.
+
 ## Implemented
 
 - Console import is local and stores only the selected path, platform, title, and launcher metadata. Nothing is uploaded or decrypted.
@@ -7,13 +21,13 @@
 - Launch arguments are assembled from approved adapters and passed as argument arrays to `spawn(..., {shell:false})`.
 - One unified REVIVE library for PC and console games, with artwork, favorites, playtime, save directory linking and optional WebDAV backups.
 - The Consoles page reflects missing engine/core files; GPU vendor identification is informational. Select graphics settings in each emulator, with Automatic as the initial default.
-- 13 systems; 6 integration engines, none bundled. No native emulator code was copied into REVIVE.
+- 13 systems: 3 built in, 10 through 6 separate emulators that are not bundled.
 
 ## Engine mapping (official sources)
 
 | REVIVE system | Engine | Source/documentation | Launch model |
 | --- | --- | --- | --- |
-| GB/GBC/GBA/NES/SNES/Genesis/N64 | RetroArch | https://docs.libretro.com/guides/cli-intro/ | retroarch.exe -L core.dll game.ext |
+| NES/SNES/Genesis/N64 | RetroArch | https://docs.libretro.com/guides/cli-intro/ | retroarch.exe -L core.dll game.ext |
 | PS1 | DuckStation | https://github.com/stenzek/duckstation/wiki/Command-Line-Arguments | duckstation.exe -batch -fullscreen -- game.cue |
 | PS2 | PCSX2 | https://pcsx2.net/docs/advanced/cli/ | pcsx2-qt.exe -batch -fullscreen -- game.iso |
 | PS3 | RPCS3 | https://rpcs3.net/ | rpcs3.exe --no-gui EBOOT.BIN (may require format-specific configuration; test with your game) |
@@ -37,7 +51,7 @@ Reference: https://www.theverge.com/2024/10/1/24259791/nintendo-ryujinx-switch-e
 
 ## Not included
 
-- Game content, BIOS/firmware, keys, emulator engines, console jailbreaks, backup instructions that circumvent protections.
+- Game content, BIOS/firmware, keys, emulators for the other consoles, console jailbreaks, backup instructions that circumvent protections.
 - Dedicated multiplayer relay / Netplay integration. Launching an emulator is not the same as making a formerly offline game online. RetroArch has optional netplay for certain cores, but cannot apply universally; PS3 and Xbox emulators have their own limitations.
 - Automatic emulator installation/configuration, per-game graphics profiling, cross-device save-conflict handling.
 

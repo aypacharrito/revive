@@ -1,9 +1,11 @@
 'use strict';
-/** REVIVE controls existing user-installed emulator processes; it does not ship emulator binaries or console files. */
+/** Game Boy, Game Boy Color and Game Boy Advance play inside REVIVE. Other consoles use an emulator installed on this PC. REVIVE never ships console files. */
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { readGame } = require('./roms.cjs');
 const ENGINES = Object.freeze({
+  builtin:{label:'Built into REVIVE',url:'https://mgba.io/',description:'Nothing to install.',builtin:true},
   retroarch:{label:'RetroArch', url:'https://www.retroarch.com/', description:'Install the matching Libretro core in RetroArch first.'},
   duckstation:{label:'DuckStation',url:'https://www.duckstation.org/',description:'PS1 emulator; firmware may be required.'},
   pcsx2:{label:'PCSX2',url:'https://pcsx2.net/',description:'PS2 emulator; provide legitimately obtained BIOS separately.'},
@@ -12,9 +14,9 @@ const ENGINES = Object.freeze({
   dolphin:{label:'Dolphin',url:'https://dolphin-emu.org/',description:'GameCube / Wii emulator.'}
 });
 const SYSTEMS = Object.freeze({
-  gb:{label:'Game Boy',engine:'retroarch',ext:['gb']},
-  gbc:{label:'Game Boy Color',engine:'retroarch',ext:['gbc']},
-  gba:{label:'Game Boy Advance',engine:'retroarch',ext:['gba']},
+  gb:{label:'Game Boy',engine:'builtin',ext:['gb','zip']},
+  gbc:{label:'Game Boy Color',engine:'builtin',ext:['gbc','zip']},
+  gba:{label:'Game Boy Advance',engine:'builtin',ext:['gba','zip']},
   nes:{label:'NES',engine:'retroarch',ext:['nes']},
   snes:{label:'Super Nintendo',engine:'retroarch',ext:['sfc','smc']},
   genesis:{label:'Sega Genesis',engine:'retroarch',ext:['md','gen','bin']},
@@ -36,11 +38,27 @@ function validateContent(file,platform){
   if(!fs.statSync(real).isFile())throw Error('The game path must be a regular file.');
   return real;
 }
+/** The console a file belongs to, when its ending belongs to only one. Discs are shared by several, so those are chosen by hand. */
+function platformOf(file){
+  const ext=path.extname(file).slice(1).toLowerCase();
+  if(ext==='zip')return readGame(file).kind;
+  const hits=Object.entries(SYSTEMS).filter(([,system])=>system.ext.includes(ext)&&!system.basename);
+  if(SYSTEMS.ps3.ext.includes(ext))return null;
+  return hits.length===1?hits[0][0]:null;
+}
+const CONSOLE_ENDINGS=Object.freeze([...new Set(Object.values(SYSTEMS).flatMap(system=>system.ext))].filter(ext=>ext==='zip'||platformOf(`game.${ext}`)));
 function importConsoleGame(file,platform,games){
-  const real=validateContent(file,platform),system=SYSTEMS[platform];
+  // Any of the three Game Boy buttons takes any Game Boy file.
+  if(SYSTEMS[platform]?.engine==='builtin'&&typeof file==='string'){const own=platformOf(file);if(SYSTEMS[own]?.engine==='builtin')platform=own;}
+  const real=validateContent(file,platform);
+  // The file itself says which Game Boy it is for, whatever its name or the button pressed.
+  if(SYSTEMS[platform].engine==='builtin')platform=readGame(real).kind;
+  const system=SYSTEMS[platform];
   const found=games.find(g=>g.kind==='emulated'&&g.platform===platform&&g.exe.toLowerCase()===real.toLowerCase());
   if(found)return {game:found,games,existed:true};
-  const title=system.basename?path.basename(path.dirname(real)):path.basename(real,path.extname(real)).replace(/[_-]/g,' ').trim();
+  const name=system.basename?path.basename(path.dirname(real)):path.basename(real,path.extname(real)).replace(/[_-]/g,' ').trim();
+  // File names often carry the region, such as "(USA)". The library shows only the name.
+  const title=name.replace(/\s*[([][^)\]]*[)\]]/g,'').trim()||name;
   const game={id:crypto.randomUUID(),title,kind:'emulated',platform,emulatorId:system.engine,exe:real,root:path.dirname(real),saveDir:null,addedAt:new Date().toISOString(),minutes:0};
   return {game,games:[game,...games],existed:false};
 }
@@ -48,6 +66,7 @@ function buildLaunch(game,config,exists=fs.existsSync){
   if(game.kind!=='emulated')throw Error('This entry is not an emulated game.');
   const system=assertPlatform(game.platform);
   if(!exists(game.exe))throw Error('Game image is missing. Reimport it.');
+  if(system.engine==='builtin')return {builtin:true,engine:'builtin'};
   const command=config.emulatorPaths?.[system.engine];
   if(!command||!exists(command))throw Error(`Configure the ${ENGINES[system.engine].label} executable in Consoles first.`);
   if(path.extname(command).toLowerCase()!=='.exe')throw Error('Select a Windows emulator .exe file.');
@@ -69,7 +88,7 @@ function buildLaunch(game,config,exists=fs.existsSync){
   return {command,args,cwd:path.dirname(command),engine:system.engine};
 }
 function status(config,exists=fs.existsSync){
-  return Object.entries(ENGINES).map(([id,engine])=>({id,...engine,configured:!!(config.emulatorPaths?.[id]&&exists(config.emulatorPaths[id])),path:config.emulatorPaths?.[id]||'',systems:Object.entries(SYSTEMS).filter(([,x])=>x.engine===id).map(([key,x])=>({id:key,label:x.label,coreConfigured:id==='retroarch'?!!(config.retroCores?.[key]&&exists(config.retroCores[key])):true}))}));
+  return Object.entries(ENGINES).map(([id,engine])=>({id,...engine,configured:!!engine.builtin||!!(config.emulatorPaths?.[id]&&exists(config.emulatorPaths[id])),path:config.emulatorPaths?.[id]||'',systems:Object.entries(SYSTEMS).filter(([,x])=>x.engine===id).map(([key,x])=>({id:key,label:x.label,coreConfigured:id==='retroarch'?!!(config.retroCores?.[key]&&exists(config.retroCores[key])):true}))}));
 }
 function gpuGuidance(gpu){const vendor=Number(gpu?.vendorId??0);const name=vendor===0x10de?'NVIDIA':vendor===0x1002?'AMD Radeon':vendor===0x8086?'Intel':'Unknown';return {vendor:name,renderer:'Automatic (recommended)',note:'Select Vulkan in the emulator only after confirming compatibility. This launcher does not override emulator graphics settings; performance is limited by CPU, GPU, drivers, and each game.'};}
-module.exports={ENGINES,SYSTEMS,assertPlatform,validateContent,importConsoleGame,buildLaunch,status,gpuGuidance};
+module.exports={ENGINES,SYSTEMS,platformOf,CONSOLE_ENDINGS,assertPlatform,validateContent,importConsoleGame,buildLaunch,status,gpuGuidance};

@@ -21,6 +21,19 @@ jobs:
         working-directory: desktop
       - run: npm run dist:win
         working-directory: desktop
+      # Plays real games in the finished app, the way a person does.
+      - name: Test the built app
+        run: npm run test:app
+        working-directory: desktop
+        env:
+          REVIVE_APP: ${{ github.workspace }}\desktop\dist\win-unpacked\REVIVE.exe
+          REVIVE_SHOTS: ${{ runner.temp }}\shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Pictures-from-Windows
+          path: ${{ runner.temp }}\shots
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: REVIVE-Windows-installer
