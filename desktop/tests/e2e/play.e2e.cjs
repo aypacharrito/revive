@@ -39,7 +39,9 @@ test('a crash of the game leaves the library open, says so, and keeps the save',
     await back(run.app,run.library);await run.library.waitForSelector('.toast-item.error');assert.match(await run.library.textContent('.toast-item.error'),/closed by itself\. Your last save is safe/);
     game=await start(run);await wait(800);assert.ok((await picture(run.app)).equals(before));
     // The whole program is killed, as if the power went out.
-    await game.keyboard.press('Escape');await wait(600);const pid=run.app.process();pid.kill('SIGKILL');await until(()=>pid.exitCode!==null||pid.signalCode!==null,'Revive to be gone');await wait(500);
+    await game.keyboard.press('Escape');await wait(600);
+    // On Windows the test starts Revive through a launcher, so ask Revive for its own number: killing the launcher would leave it running.
+    const pid=await run.app.evaluate(()=>process.pid);process.kill(pid,'SIGKILL');await until(()=>{try{process.kill(pid,0);return false;}catch{return true;}},'Revive to be gone');await wait(500);
     run=await launch(home);game=await start(run);await wait(800);assert.ok((await picture(run.app)).equals(before),'losing power lost the spot');
   }finally{await run.app.close().catch(()=>{});}
 });
