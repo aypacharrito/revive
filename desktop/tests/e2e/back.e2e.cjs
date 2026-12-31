@@ -26,6 +26,9 @@ test('NES: going back works twice in a row, and starting again forgets it',async
     await choose(app,file);await library.locator('[data-action=import-exe]').first().click();await library.waitForSelector('.game-hero');const opening=gameWindow(app);await library.locator('[data-action=play]').first().click();const game=await opening;await game.waitForSelector('#screen:not([hidden])');
     const start=middle(await picture(app));await wait(6500);await press(game,'KeyX');const red=middle(await picture(app));assert.notEqual(red,start);
     console.log('longest gap between two pictures, in ms:',await cost(game));await goBack(game);await goBack(game);assert.equal(middle(await picture(app)),start);await press(game,'KeyX');assert.equal(middle(await picture(app)),red);
-    await game.keyboard.press('Escape');await game.click('#restart');await wait(100);await game.keyboard.press('Escape');await game.waitForSelector('#menu:not([hidden])');assert.equal(await game.isDisabled('#back'),true);await game.keyboard.press('ArrowDown');assert.equal(await game.evaluate(()=>document.activeElement.id),'restart');
+    await game.keyboard.press('Escape');await game.click('#restart');await wait(100);await game.keyboard.press('Escape');await game.waitForSelector('#menu:not([hidden])');
+    // One moment is kept each second, so there may already be one from after the restart. It must never be from before it.
+    const none=await game.isDisabled('#back');await game.keyboard.press('ArrowDown');assert.equal(await game.evaluate(()=>document.activeElement.id),none?'restart':'back');
+    if(none)await game.keyboard.press('Escape');else await game.click('#back');await wait(1300);await goBack(game);assert.equal(middle(await picture(app)),start,'it went back to before the restart');
   }finally{await app.close().catch(()=>{});}
 });
