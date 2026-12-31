@@ -120,3 +120,23 @@
     RMDir /r "$INSTDIR.old"
   ${EndIf}
 !macroend
+
+# The ordinary way only: the old version could not be removed. electron-builder shows a message here even in a
+# silent update, where nobody is there to answer it. Ours speaks only when our window is open.
+!macro akOldStays
+  IfErrors 0 +2
+  Return
+  ${If} $akReady != 1
+  ${AndIf} $R0 != 0
+    AppSetup::Fail
+    AppSetup::Close
+    SetErrorLevel 2
+    Quit
+  ${EndIf}
+!macroend
+!macro customUnInstallCheck
+  !insertmacro akOldStays
+!macroend
+!macro customUnInstallCheckCurrentUser
+  !insertmacro akOldStays
+!macroend
