@@ -38,7 +38,7 @@ jobs:
         run: |
           curl -fsSL --retry 5 -o "$RUNNER_TEMP/disc.zip" "https://sourceforge.net/projects/testsuite240p/files/OldFiles/Gamecube/GameCube-240pSuite-1.7.zip/download"
           echo "ebe50b0afd36ee8ae499e751647c1eada4c5eb469d5340b1be109f68d151b781  $RUNNER_TEMP/disc.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/disc.zip" -d "$RUNNER_TEMP/disc"
+          7z x -y -o"$RUNNER_TEMP/disc" "$RUNNER_TEMP/disc.zip"
       - name: Test the built app
         working-directory: desktop
         run: npm run test:app
