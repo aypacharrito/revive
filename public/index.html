@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>REVIVE, a free game launcher for Windows</title>
-  <meta name="description" content="Keep your PC and console games in one library, back up your saves and play. Free for Windows 10 and 11." />
+  <meta name="description" content="Keep your PC and console games in one library, back up your saves and play. For Windows 10 and 11." />
   <meta name="color-scheme" content="dark light" />
   <meta name="theme-color" content="#111a30" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#edf2fb" media="(prefers-color-scheme: light)" />
@@ -45,19 +45,24 @@
       <h2>Made for the games you go back to</h2>
       <div class="features">
         <article><h3>One library</h3><p>Add the games already on your PC and open any of them from the same screen. REVIVE finds each cover for you.</p></article>
-        <article><h3>Console classics</h3><p>Connect the emulators you use and keep those games next to your PC games.</p></article>
+        <article><h3>Console classics</h3><p>Game Boy, NES, GameCube and Wii games open right away, next to your PC games.</p></article>
         <article><h3>Save backups</h3><p>Back up a save on your PC or to your own cloud storage. Restore it whenever you need it.</p></article>
         <article><h3>Friends and chat</h3><p>Add friends and send messages. This part is still in beta.</p></article>
       </div>
     </section>
     <section class="shell" id="download">
       <div class="get">
-        <div><h2>Get REVIVE</h2><p>Free for Windows 10 and 11. You only need an account to use friends and chat.</p></div>
-        <div class="get-action"><a id="installer-link" class="btn" href="https://github.com/aypacharrito/revive/releases"><span id="installer-label">See Windows downloads</span></a><p id="release-status" aria-live="polite"></p></div>
+        <div><h2>Get REVIVE</h2><p>For Windows 10 and 11. Sign in to download it. Use the same account inside REVIVE to get updates.</p></div>
+        <form id="sign-in" class="sign-in">
+          <label>Email<input name="email" type="email" autocomplete="email" required /></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" minlength="10" required /></label>
+          <div class="buttons"><button class="btn" type="submit" value="in">Sign in and download</button><button class="btn quiet" type="submit" value="new">Create account</button></div>
+          <p id="download-status" role="status"></p>
+        </form>
       </div>
       <div class="give" id="support" hidden><p id="donation-note">REVIVE is free. If you want to help pay for it, you can.</p><a href="#support" id="donation-link">Donate</a></div>
     </section>
   </main>
-  <footer class="shell"><p>© <span id="year">2026</span> REVIVE. Independent, and not affiliated with any game publisher or store. The games pictured are free, open-source projects, and their artwork belongs to their makers under the GPL and Creative Commons licenses.</p><a href="https://github.com/aypacharrito/revive">GitHub</a></footer>
+  <footer class="shell"><p>© <span id="year">2026</span> REVIVE. Independent, and not affiliated with any game publisher or store. The games pictured are free, open-source projects, and their artwork belongs to their makers under the GPL and Creative Commons licenses.</p></footer>
 </body>
 </html>

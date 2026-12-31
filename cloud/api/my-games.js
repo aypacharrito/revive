@@ -1,19 +1,9 @@
 import {DeleteObjectsCommand,GetObjectCommand,ListObjectsV2Command,PutObjectCommand} from '@aws-sdk/client-s3';
 import {getSignedUrl} from '@aws-sdk/s3-request-presigner';
+import {account} from '../lib/account.mjs';
 import {r2Config} from '../lib/r2.mjs';
 import {createMyGames,allowed,limitBytes} from '../lib/my-games.mjs';
 const ACTIONS=['list','have','room','upload','finish','download','part','save','remove'];
-async function account(req){
- const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_PUBLISHABLE_KEY;
- if(!url||!key||new URL(url).protocol!=='https:')throw Object.assign(Error('Your cloud is not set up yet.'),{status:503});
- const auth=String(req.headers.authorization||'');
- if(!/^Bearer [A-Za-z0-9._~+/=-]{20,9000}$/.test(auth))throw Object.assign(Error('Sign in first.'),{status:401});
- const answer=await fetch(`${new URL(url).origin}/auth/v1/user`,{headers:{apikey:key,Authorization:auth},signal:AbortSignal.timeout(9000),redirect:'manual'});
- if(!answer.ok)throw Object.assign(Error('Sign in first.'),{status:401});
- const user=await answer.json();
- if(!/^[0-9a-f-]{36}$/i.test(user?.id||''))throw Object.assign(Error('Sign in first.'),{status:401});
- return {id:user.id.toLowerCase(),email:typeof user.email==='string'?user.email:'',confirmed:Boolean(user.email_confirmed_at)};
-}
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(req.method!=='POST')return res.status(405).json({error:'POST required'});

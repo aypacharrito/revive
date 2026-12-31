@@ -11,12 +11,12 @@ import diagnose from '../api/diagnose.js';
 import donationConfig from '../api/donation-config.js';
 import friendCatalog from '../api/friend-catalog.js';
 import health from '../api/health.js';
-import installer from '../api/installer.js';
 import myGames from '../api/my-games.js';
 import presence from '../api/presence.js';
+import release from '../api/release.js';
 
 export const ROUTES={artwork,'catalog-download':catalogDownload,catalog,'client-config':clientConfig,'code-review':codeReview,
- diagnose,'donation-config':donationConfig,'friend-catalog':friendCatalog,health,installer,'my-games':myGames,presence};
+ diagnose,'donation-config':donationConfig,'friend-catalog':friendCatalog,health,'my-games':myGames,presence,release};
 const MAX_BODY=1024*1024;
 const json=(status,body,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
 
@@ -29,10 +29,10 @@ async function readBody(request){
  if(!/^application\/json\b/i.test(request.headers.get('Content-Type')||''))return text;
  try{return JSON.parse(text);}catch{throw Object.assign(Error('Invalid JSON'),{status:400});}
 }
-async function callApi(handler,request,url){
+async function callApi(handler,request,url,path=''){
  let body;
  if(!['GET','HEAD'].includes(request.method))try{body=await readBody(request);}catch(error){return json(error.status||400,{error:error.status?error.message:'Unreadable request'});}
- const req={method:request.method,url:url.pathname+url.search,headers:Object.fromEntries(request.headers),query:Object.fromEntries(url.searchParams),body};
+ const req={method:request.method,path,url:url.pathname+url.search,headers:Object.fromEntries(request.headers),query:Object.fromEntries(url.searchParams),body};
  const headers=new Headers();let status=200,reply=null;
  const res={
   setHeader(name,value){headers.set(name,String(value));return res;},
@@ -55,8 +55,9 @@ export default {
   for(const [name,value] of Object.entries(env))if(typeof value==='string')process.env[name]=value;
   const url=new URL(request.url);
   if(url.pathname==='/api'||url.pathname.startsWith('/api/')){
-   const name=url.pathname.slice(5).replace(/\/$/,'');
-   const response=Object.hasOwn(ROUTES,name)?await callApi(ROUTES[name],request,url):json(404,{error:'Not found'});
+   const [name,...rest]=url.pathname.slice(5).replace(/\/$/,'').split('/'),path=rest.join('/');
+   // Only a release has files under its address.
+   const response=Object.hasOwn(ROUTES,name)&&(!path||name==='release')?await callApi(ROUTES[name],request,url,path):json(404,{error:'Not found'});
    if(!response.headers.has('X-Content-Type-Options'))response.headers.set('X-Content-Type-Options','nosniff');
    return response;
   }
