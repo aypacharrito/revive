@@ -5,7 +5,7 @@ export const titleBlock=(title,extra='')=>`<header class="page-title"><h1>${titl
 export const emptyState=(ico,title,desc,action='')=>`<div class="empty-state"><span class="empty-icon">${icon(ico,32)}</span><h2>${title}</h2>${desc?`<p>${desc}</p>`:''}${action?`<div class="actions">${action}</div>`:''}</div>`;
 export const field=({label,name,ico,type='text',value='',help='',attrs=''})=>`<label class="field"><span class="field-label">${label}</span><span class="field-box">${icon(ico,18)}<input name="${name}" type="${type}" value="${esc(value)}" ${attrs}></span>${help?`<small>${help}</small>`:''}</label>`;
 export function art(game,kind='card',image=null,whole=false){
- const safeImage=typeof image==='string'&&/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(image)?image:null;
+ const safeImage=typeof image==='string'&&/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$|^blob:file:\/\/\/?[a-f0-9-]+$/i.test(image)?image:null;
  return `<span class="art art-${kind} ${safeImage?'':'art-empty'}">${safeImage?`${whole?`<img class="art-fill" src="${safeImage}" alt="">`:''}<img ${whole?'class="art-whole" ':''}src="${safeImage}" alt="">`:icon('gamepad',kind==='card'?40:64)}</span>`;
 }
 export function gameCard(game,state){

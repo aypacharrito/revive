@@ -1,25 +1,32 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'"><title>REVIVE</title><link rel="stylesheet" href="styles.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'"><title>REVIVE</title><link rel="stylesheet" href="styles.css"></head>
 <body>
 <div class="app" id="app">
- <aside class="sidebar">
-  <div class="brand"><picture><source srcset="logo/revive-symbol-on-light.svg" media="(prefers-color-scheme: light)"><img src="logo/revive-symbol-on-dark.svg" alt="" width="26" height="26"></picture>REVIVE</div>
+ <header class="topbar">
+  <picture class="brand"><source srcset="logo/revive-symbol-on-light.svg" media="(prefers-color-scheme: light)"><img src="logo/revive-symbol-on-dark.svg" alt="REVIVE" width="28" height="28"></picture>
   <nav aria-label="Main">
-   <button type="button" class="navlink" data-view="library"><span data-icon="grid"></span><span>Library</span></button>
-   <button type="button" class="navlink" data-view="consoles"><span data-icon="gamepad"></span><span>Consoles</span></button>
-   <button type="button" class="navlink" data-view="catalog"><span data-icon="cloud"></span><span>Free games</span></button>
-   <button type="button" class="navlink" data-view="downloads"><span data-icon="download"></span><span>Downloads</span><span class="nav-count" id="downloadCount"></span></button>
-   <button type="button" class="navlink" data-view="saves"><span data-icon="shield"></span><span>Saves</span></button>
-   <button type="button" class="navlink" data-view="multiplayer"><span data-icon="link"></span><span>Multiplayer</span></button>
-   <button type="button" class="navlink" data-view="friends"><span data-icon="users"></span><span>Friends</span></button>
-   <button type="button" class="navlink" data-view="diagnostics"><span data-icon="cpu"></span><span>Game check</span></button>
+   <button type="button" class="navlink" data-view="store">Store</button>
+   <button type="button" class="navlink" data-view="library">Library</button>
+   <button type="button" class="navlink" data-view="friends">Community</button>
+   <button type="button" class="navlink" data-view="profile">Profile</button>
   </nav>
-  <nav class="nav-end" aria-label="App"><button type="button" class="navlink" data-view="settings"><span data-icon="settings"></span><span>Settings</span></button></nav>
+  <div class="top-tools">
+   <button type="button" class="navlink icon-link" data-view="downloads" aria-label="Downloads" title="Downloads"><span data-icon="download" data-size="20"></span><span class="nav-count" id="downloadCount"></span></button>
+   <button type="button" class="navlink icon-link" data-view="settings" aria-label="Settings" title="Settings"><span data-icon="settings" data-size="20"></span></button>
+  </div>
+ </header>
+ <aside class="shelf" id="shelf" aria-label="Your games">
+  <label class="field-box search"><span data-icon="search" data-size="18"></span><input id="search" type="search" aria-label="Search games" autocomplete="off" spellcheck="false"></label>
+  <div class="shelf-list" id="shelfList"></div>
+  <button type="button" class="btn shelf-add" data-action="import-exe"><span data-icon="plus" data-size="18"></span><span>Add a game</span></button>
  </aside>
  <main id="content" class="content" tabindex="-1"></main>
- <div class="window-drag" aria-hidden="true"></div>
  <div id="updateDock" aria-live="polite"></div>
- <div id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+ <div id="sheet" class="modal-layer hidden" role="dialog" aria-modal="true" aria-label="Properties"></div>
  <div id="modal" class="modal-layer hidden" role="dialog" aria-modal="true"></div>
-</div><script type="module" src="modules/app.mjs"></script>
+ <div id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+</div>
+<div id="opening" class="opening" role="status"><div class="wall" id="openingWall" aria-hidden="true"></div>
+ <div class="opening-front"><picture><source srcset="logo/revive-symbol-on-light.svg" media="(prefers-color-scheme: light)"><img src="logo/revive-symbol-on-dark.svg" alt="REVIVE" width="112" height="112"></picture><p id="openingName"></p><progress id="openingBar" max="100" value="0" aria-label="Loading"></progress><p class="opening-line" id="openingLine">Loading your games</p></div></div>
+<script type="module" src="modules/app.mjs"></script>
 </body></html>

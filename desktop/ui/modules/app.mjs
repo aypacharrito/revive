@@ -12,44 +12,89 @@ import {downloadsView} from '../views/downloads.mjs';
 import {savesView} from '../views/saves.mjs';
 import {diagnosticsView} from '../views/diagnostics.mjs';
 import {settingsView} from '../views/settings.mjs';
+import {shelfView} from '../views/shelf.mjs';
+import {storeView} from '../views/store.mjs';
+import {profileView} from '../views/profile.mjs';
+import {propertiesView} from '../views/properties.mjs';
+import {createOpening} from './opening.mjs';
+const opening=createOpening();
 const native=window.revive||null;
 const $=selector=>document.querySelector(selector);
 const previewGames=[{id:'demo-blur',title:'Blur',exe:'C:\\Games\\Blur\\Blur.exe',root:'C:\\Games\\Blur',minutes:169,saveDir:null,favorite:true,lastPlayedAt:'2026-10-08T17:30:00',addedAt:'2026-10-06T12:00:00'},{id:'demo-sunset',title:'Sunset Overdrive',exe:'C:\\Games\\Sunset Overdrive\\Sunset.exe',root:'C:\\Games\\Sunset Overdrive',minutes:62,saveDir:null,addedAt:'2026-10-07T12:00:00'},{id:'demo-arcade',title:'Midnight Rally',exe:'C:\\Games\\NextGame\\Game.exe',root:'C:\\Games\\NextGame',minutes:0,saveDir:null,addedAt:'2026-10-08T12:00:00'},{id:'demo-5',title:'Harbor Lights',exe:'C:\\Games\\Harbor Lights\\Game.exe',root:'C:\\Games\\Harbor Lights',minutes:410,saveDir:null,addedAt:'2026-10-05T12:00:00'},{id:'demo-4',title:'Star Courier',exe:'C:\\Games\\Star Courier\\Game.exe',root:'C:\\Games\\Star Courier',minutes:38,saveDir:null,kind:'emulated',platform:'PlayStation 2',addedAt:'2026-10-04T12:00:00'},{id:'demo-3',title:'Pixel Kart',exe:'C:\\Games\\Pixel Kart\\Game.exe',root:'C:\\Games\\Pixel Kart',minutes:95,saveDir:null,kind:'emulated',platform:'Game Boy Advance',addedAt:'2026-10-03T12:00:00'},{id:'demo-2',title:'Iron Valley',exe:'C:\\Games\\Iron Valley\\Game.exe',root:'C:\\Games\\Iron Valley',minutes:0,saveDir:null,addedAt:'2026-10-02T12:00:00'}];
-const s={native:!!native,version:'1.6.0',games:[],view:'library',selected:null,search:'',filter:'all',sort:'added',platform:'all',artwork:{},wholeArt:{},downloads:{},snapshots:[],report:null,advice:'',review:null,sourcePreview:null,networkReport:null,cloudConfig:{},running:null,runningGames:[],work:false,emulators:null,gpu:null,update:{phase:'development',version:'1.6.0',enabled:false},social:null,socialFriend:null,socialMessages:[],socialPresence:{},presenceCheckedAt:0,connectionStatus:null,catalog:[],catalogError:'',freeGames:[],myCloud:{state:'unknown',jobs:[]}};
+const s={native:!!native,version:'1.7.0',games:[],view:'library',selected:null,search:'',filter:'all',sort:'added',platform:'all',artwork:{},wholeArt:{},thumbs:{},props:null,downloads:{},snapshots:[],report:null,advice:'',review:null,sourcePreview:null,networkReport:null,cloudConfig:{},running:null,runningGames:[],work:false,emulators:null,gpu:null,update:{phase:'development',version:'1.7.0',enabled:false},social:null,socialFriend:null,socialMessages:[],socialPresence:{},presenceCheckedAt:0,connectionStatus:null,catalog:[],catalogError:'',freeGames:[],myCloud:{state:'unknown',jobs:[]}};
 try{const saved=JSON.parse(localStorage.getItem('revive.library.preferences')||'{}');if(['added','az','recent','playtime'].includes(saved.sort))s.sort=saved.sort;if(['all','pc','console'].includes(saved.platform))s.platform=saved.platform;}catch{}
 function saveLibraryPreferences(){try{localStorage.setItem('revive.library.preferences',JSON.stringify({sort:s.sort,platform:s.platform}));}catch{}}
-const pages={library:libraryView,game:gameView,consoles:consolesView,friends:friendsView,catalog:catalogView,support:supportView,multiplayer:multiplayerView,downloads:downloadsView,saves:savesView,diagnostics:diagnosticsView,settings:settingsView};
+const pages={store:storeView,profile:profileView,library:libraryView,game:gameView,consoles:consolesView,friends:friendsView,catalog:catalogView,support:supportView,multiplayer:multiplayerView,downloads:downloadsView,saves:savesView,diagnostics:diagnosticsView,settings:settingsView};
 function toast(message,kind='success'){
  const holder=$('#toast-stack'),element=document.createElement('div');element.className=`toast-item ${kind}`;element.setAttribute('role','status');const copy=document.createElement('span');copy.textContent=message;element.append(copy);holder.append(element);requestAnimationFrame(()=>element.classList.add('visible'));setTimeout(()=>{element.classList.remove('visible');setTimeout(()=>element.remove(),280)},4800);
 }
 async function call(method,...args){if(!native||typeof native[method]!=='function')throw Error('This works in the REVIVE app for Windows.');try{return await native[method](...args);}catch(error){throw Error(String(error?.message||error).replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/,''));}}
 function selectGame(){return s.games.find(g=>g.id===s.selected)||null;}
-// Square and wide box art is shown whole instead of being cut to a tall cover.
-async function readShape(id){const picture=new Image();picture.src=s.artwork[id];await picture.decode();s.wholeArt[id]=picture.naturalWidth/picture.naturalHeight>.82;}
-async function refreshLibrary({background=false}={}){s.games=native?await native.listGames():previewGames;if(!selectGame())s.selected=s.games[0]?.id||null;for(const game of s.games){if(native&&game.art&&!s.artwork[game.id]){try{s.artwork[game.id]=await native.artworkData(game.id);await readShape(game.id);}catch{}}}if(!background){render();return;}if(!['library','game'].includes(s.view)||!$('#modal').classList.contains('hidden'))return;const typing=document.activeElement?.id==='search',at=$('#search')?.selectionStart;render({retainScroll:true});if(typing){$('#search')?.focus();$('#search')?.setSelectionRange(at,at);}}
+/** Covers come in as text. Pictures made from them once are much lighter to draw again and again. */
+async function readCover(id){
+ const text=await native.artworkData(id);if(!text)return;
+ const [head,data]=text.split(','),raw=atob(data),whole=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)whole[i]=raw.charCodeAt(i);
+ const cover=new Blob([whole],{type:head.slice(5).split(';')[0]}),picture=await createImageBitmap(cover);
+ const small=document.createElement('canvas');small.width=small.height=72;const scale=Math.max(72/picture.width,72/picture.height),w=picture.width*scale,h=picture.height*scale;
+ const pen=small.getContext('2d');pen.imageSmoothingQuality='high';pen.drawImage(picture,(72-w)/2,(72-h)/2,w,h);
+ const thumb=await new Promise(done=>small.toBlob(done,'image/webp',.9));
+ for(const old of [s.artwork[id],s.thumbs[id]])if(old)URL.revokeObjectURL(old);
+ // Square and wide box art is shown whole instead of being cut to a tall cover.
+ s.wholeArt[id]=picture.width/picture.height>.82;s.artwork[id]=URL.createObjectURL(cover);s.thumbs[id]=URL.createObjectURL(thumb);picture.close();
+}
+async function refreshLibrary({background=false,onCover=()=>{}}={}){
+ s.games=native?await native.listGames():previewGames;
+ if(!selectGame())s.selected=s.games[0]?.id||null;
+ const missing=native?s.games.filter(game=>game.art&&!s.artwork[game.id]):[];let done=0;
+ const next=async()=>{for(let game;(game=missing.shift());){try{await readCover(game.id);}catch{/* a damaged cover stays empty */}onCover(++done,done+missing.length);}};
+ await Promise.all([next(),next(),next(),next()]);
+ if(!background||(['library','game','profile'].includes(s.view)&&!document.activeElement?.closest('#profileForm')))render({retainScroll:background});else renderShelf();
+}
+let shelfNow='',sheetNow='';
+/** The list on the left. It is only drawn again when something in it changed. */
+function renderShelf(){
+ const markup=shelfView(s);if(markup===shelfNow)return;
+ const list=$('#shelfList'),held=list.contains(document.activeElement)?document.activeElement.dataset:null;
+ shelfNow=markup;list.innerHTML=markup;
+ if(held)list.querySelector(held.id?`[data-id="${CSS.escape(held.id)}"]`:`[data-view="${held.view}"]`)?.focus({preventScroll:true});
+}
+function renderSheet(){
+ const sheet=$('#sheet'),markup=s.props&&selectGame()?propertiesView(s):'';if(markup===sheetNow)return;
+ const typing=sheet.querySelector('input[name=name]')?.value,scroll=sheet.querySelector('.props-body')?.scrollTop||0,before=sheet.querySelector('[aria-current]')?.dataset.tab,held=document.activeElement?.closest?.('#sheet [data-action]')?.dataset;
+ sheetNow=markup;sheet.innerHTML=markup;sheet.classList.toggle('hidden',!markup);
+ if(!markup)return;
+ const same=before===s.props,name=sheet.querySelector('input[name=name]');
+ if(same){sheet.querySelector('.props-body').scrollTop=scroll;if(name&&typing!==undefined)name.value=typing;}
+ (held&&sheet.querySelector(`[data-action="${held.action}"]${held.tab?`[data-tab="${held.tab}"]`:''}`)||sheet.querySelector('[aria-current]'))?.focus({preventScroll:true});
+}
+function closeSheet(){s.props=null;s.report=null;renderSheet();$('#content [data-action=properties]')?.focus({preventScroll:true});}
+const TOP={library:['game','catalog']};
 function render({retainScroll=false}={}){
  const content=$('#content'),scroll=content.scrollTop;
- document.querySelectorAll('.navlink').forEach(el=>{const on=el.dataset.view===s.view||(s.view==='game'&&el.dataset.view==='library');el.classList.toggle('active',on);if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
+ document.querySelectorAll('.topbar .navlink').forEach(el=>{const on=el.dataset.view===s.view||(TOP[el.dataset.view]||[]).includes(s.view);el.classList.toggle('active',on);if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
+ $('#app').classList.toggle('with-shelf',['library','game','catalog'].includes(s.view));
  content.innerHTML=(pages[s.view]||libraryView)(s);
- if(retainScroll)content.scrollTop=scroll;else content.scrollTop=0;
+ content.scrollTop=retainScroll?scroll:0;
+ renderShelf();renderSheet();
  $('#downloadCount').textContent=Object.values(s.downloads).filter(j=>['queued','downloading'].includes(j.status)).length||'';
  $('#updateDock').innerHTML=updateDock(s.update);
 }
 async function setView(view,{retainScroll=false}={}){
  if(!pages[view])return;
- s.view=view;
+ s.view=view;if(s.props){s.props=null;s.report=null;}
+ if(['library','game'].includes(view))try{localStorage.setItem('revive.place',JSON.stringify({view,id:s.selected}));}catch{}
  if(view==='downloads'&&native){const list=await call('listDownloads');s.downloads=Object.fromEntries(list.map(job=>[job.id,job]));}
  if(view==='settings'){s.cloudConfig=native?await call('settings'):{};s.connectionStatus=native?await call('connectionStatus'):null;}
  if(view==='catalog'&&native){s.freeGames=await call('freeGames');if(s.view==='catalog')render({retainScroll});try{s.catalog=await call('catalogList');s.catalogError='';}catch(error){s.catalogError=error.message;s.catalog=[];}}
  if(view==='consoles'&&native){[s.emulators,s.gpu]=await Promise.all([call('emulatorStatus'),call('gpuStatus')]);}
  if(view==='saves')await refreshBackups();
- if(view==='friends' && native) await refreshFriends({repaint:false});
+ if(['friends','profile'].includes(view)&&native){if(view==='profile')render({retainScroll});try{await refreshFriends({repaint:false});}catch(error){if(view==='friends')throw error;}if(s.view!==view)return;}
  render({retainScroll});
 }
 async function refreshBackups(){const g=selectGame();s.snapshots=g&&native?await call('listBackups',g.id):[];}
 async function refreshFriends({repaint=true}={}){
  if(!native)return;
- const next=await call('socialStatus');s.social=next;
+ const next=await call('socialStatus');s.social=next;try{const name=next.signedIn?next.me?.display_name||next.me?.handle||'':'';if(name)localStorage.setItem('revive.name',name);else if(next.configured&&!next.signedIn)localStorage.removeItem('revive.name');}catch{}
  if(next.friends?.length && (!s.socialFriend||!next.friends.some(x=>x.other.id===s.socialFriend)))s.socialFriend=next.friends[0].other.id;
  if(!next.signedIn){s.socialFriend=null;s.socialPresence={};s.presenceCheckedAt=0;}
  if(next.signedIn && Date.now()-s.presenceCheckedAt>45000) {
@@ -58,6 +103,7 @@ async function refreshFriends({repaint=true}={}){
   catch{ s.socialPresence={}; } // Social remains usable if online status is not connected.
  }
  if(next.signedIn&&s.socialFriend)s.socialMessages=await call('socialMessages',s.socialFriend);
+ if(repaint&&s.view==='profile')render({retainScroll:true});
  if(repaint&&s.view==='friends') {render({retainScroll:true});const sc=$('#messageScroll');if(sc)sc.scrollTop=sc.scrollHeight;}
 }
 function showModal(markup){const el=$('#modal');el.innerHTML=`<div class="modal-card">${markup}</div>`;el.classList.remove('hidden');const b=el.querySelector('button');b?.focus();}
@@ -86,8 +132,10 @@ async function performAction(e){
    case 'library':case 'catalog':case 'support':case 'consoles':case 'friends':case 'multiplayer':case 'downloads':case 'saves':case 'diagnostics':case 'settings': await setView(action);return;
    case 'focus-search':await setView('library');$('#search')?.focus();return;
    case 'filter':s.filter=target.dataset.filter;render({retainScroll:true});return;
-   case 'clear-filters':s.search='';s.filter='all';s.platform='all';saveLibraryPreferences();render({retainScroll:true});return;
-   case 'select-game':s.selected=target.dataset.id;await setView('game');return;
+   case 'clear-filters':s.search='';$('#search').value='';s.filter='all';s.platform='all';saveLibraryPreferences();render({retainScroll:true});return;
+   case 'properties':if(!g)return;s.props=target.dataset.tab||s.props||'general';if(s.props==='saves')await refreshBackups();renderSheet();return;
+   case 'close-properties':closeSheet();return;
+   case 'select-game':s.selected=target.dataset.id;s.report=null;await setView('game');return;
    case 'select-tool-game':s.selected=target.dataset.id;s.report=null;s.advice='';await refreshBackups();render({retainScroll:true});return;
    case 'close-modal':closeModal();return;
    case 'confirm-modal':{const fn=s.modalAction;closeModal();s.modalAction=null;await fn?.();return;}
@@ -118,17 +166,16 @@ async function performAction(e){
    case 'cloud-pause':await call('pauseMove',id);return;
    case 'cloud-free':confirmAction(`Free up ${bytes(g.cloud.size)}?`,`${g.title} leaves this PC and stays in your cloud. Get it back any time.`,async()=>{toast('Checking the cloud copy first.');const size=await call('freeSpace',id);await refreshLibrary({background:true});render({retainScroll:true});toast(`${bytes(size)} freed.`);},'Free up space');return;
    case 'cloud-remove':confirmAction('Delete from your cloud?',g.away?`This is the only copy of ${g.title}. It cannot be undone.`:`${g.title} stays on this PC. The cloud copy and its cloud saves are deleted.`,async()=>{await call('removeFromCloud',id);await refreshLibrary({background:true});if(g.away)await setView('library');else render({retainScroll:true});toast('Deleted from your cloud.');},'Delete');return;
-   case 'favorite':await call('toggleFavorite',id);await refreshLibrary();render({retainScroll:true});return;
-   case 'artwork':{const updated=await call('selectArtwork',id);if(updated){s.artwork[id]=await call('artworkData',id);await readShape(id);await refreshLibrary();render({retainScroll:true});toast('Cover saved.');}return;}
+   case 'favorite':await call('toggleFavorite',id);await refreshLibrary({background:true});return;
+   case 'artwork':{const updated=await call('selectArtwork',id);if(updated){await readCover(id);await refreshLibrary({background:true});toast('Cover saved.');}return;}
    case 'reveal':await call('reveal',id);return;
-   case 'rename':{const old=g.title;showModal(`<div class="modal-head"><h2>Rename game</h2></div><form id="renameForm"><label class="field"><span class="field-label">Name</span><span class="field-box"><input name="name" value="${esc(old)}" maxlength="100" required autofocus></span></label><div class="modal-footer"><button type="button" data-action="close-modal" class="btn">Cancel</button><button class="btn primary" type="submit">Save</button></div></form>`);$('#renameForm input')?.focus();return;}
-   case 'remove':confirmAction('Remove this game?',`${g.title} leaves your library. Its files stay on your PC.`,async()=>{await call('removeGame',id);await refreshLibrary();await setView('library');toast('Game removed.');},'Remove');return;
-   case 'pick-save':{const updated=await call('pickSaveDir',id);if(updated){await refreshLibrary();await setView(s.view);toast('Save folder set.');}return;}
+   case 'remove':confirmAction('Remove this game?',`${g.title} leaves your library. Its files stay on your PC.`,async()=>{closeSheet();await call('removeGame',id);await refreshLibrary({background:true});await setView('library');toast('Game removed.');},'Remove');return;
+   case 'pick-save':{const updated=await call('pickSaveDir',id);if(updated){await refreshLibrary({background:true});await refreshBackups();render({retainScroll:true});toast('Save folder set.');}return;}
    case 'backup':{const result=await call('backup',id);await refreshBackups();render({retainScroll:true});toast(`Backed up (${Math.round(result.bytes/1024)} KB)`);return;}
    case 'restore':{const snapshot=target.dataset.name;confirmAction('Restore this backup?', 'Close the game first. Your current save is backed up before it is replaced.',async()=>{const count=await call('restore',id,snapshot);await refreshBackups();render({retainScroll:true});toast(`Restored ${count} save files.`)},'Restore');return;}
    case 'cloud-upload':{const result=await call('cloudUpload',id);await refreshBackups();render({retainScroll:true});toast(`Sent to cloud (${Math.round(result.bytes/1024)} KB).`);return;}
    case 'cloud-restore':confirmAction('Restore from cloud?', 'Close the game first. Your current save is backed up before it is replaced.',async()=>{const n=await call('cloudRestore',id);await refreshBackups();render({retainScroll:true});toast(`Restored ${n} files from cloud.`)},'Restore');return;
-   case 'inspect':s.report=await call('inspectGame',id);s.advice=null;await setView('diagnostics',{retainScroll:true});toast('Files checked.');return;
+   case 'inspect':s.report=await call('inspectGame',id);s.advice=null;if(s.props)renderSheet();else await setView('diagnostics',{retainScroll:true});toast('Files checked.');return;
    case 'ask-ai':toast('Asking AI…');s.advice=await call('aiDiagnose',id);s.report=s.report||await call('inspectGame',id);await setView('diagnostics',{retainScroll:true});toast('AI answered.');return;
    case 'source-select':s.sourcePreview=await call('selectSource');s.review=null;render({retainScroll:true});return;
    case 'source-review':if(!s.sourcePreview)return;confirmAction('Send this code to AI?',`Send ${s.sourcePreview.files.length} text files to AI? Passwords and keys may not all be caught, so check the folder first.`,async()=>{s.review=await call('reviewSource');render({retainScroll:true});toast('Review ready.');},'Send');return;
@@ -143,7 +190,7 @@ async function performAction(e){
  }catch(err){toast(err?.message||String(err),'error');}
 }
 document.addEventListener('click',e=>{performAction(e).catch(err=>toast(err.message||String(err),'error'));});
-document.addEventListener('input',e=>{if(e.target.id==='search'){s.search=e.target.value;const cursor=e.target.selectionStart;render({retainScroll:true});const input=$('#search');input?.focus();input?.setSelectionRange(cursor,cursor);}});
+document.addEventListener('input',e=>{if(e.target.id==='search'){s.search=e.target.value;if(s.view==='library')render({retainScroll:true});else renderShelf();}});
 document.addEventListener('change',e=>{if(['sort','platform'].includes(e.target.id)){s[e.target.id]=e.target.value;saveLibraryPreferences();render({retainScroll:true});}});
 document.addEventListener('submit',async e=>{
  const id=e.target.id;if(!['cloudForm','aiForm','downloadForm','renameForm','socialSettingsForm','catalogSettingsForm','socialAuthForm','friendInviteForm','messageForm','profileForm'].includes(id))return;e.preventDefault();const body=Object.fromEntries(new FormData(e.target).entries());
@@ -157,31 +204,43 @@ document.addEventListener('submit',async e=>{
   if(id==='friendInviteForm'){await call('socialInvite',body.handle.replace(/^@/,''));await refreshFriends();toast('Request sent.');return;}
   if(id==='messageForm'){if(!s.socialFriend)return;await call('socialSend',s.socialFriend,body.body);s.socialMessages=await call('socialMessages',s.socialFriend);render({retainScroll:true});const sc=$('#messageScroll');if(sc)sc.scrollTop=sc.scrollHeight;return;}
   if(id==='profileForm'){await call('socialProfile',body.handle,body.display);await refreshFriends();toast('Profile saved.');return;}
-  if(id==='renameForm'){const g=selectGame();await call('renameGame',g.id,body.name);closeModal();await refreshLibrary();render();toast('Game renamed.');return;}
+  if(id==='renameForm'){const g=selectGame();await call('renameGame',g.id,body.name);closeModal();await refreshLibrary({background:true});toast('Name saved.');return;}
   if(id==='downloadForm'){const job=await call('startDownload',body);s.downloads[job.id]={...job,...s.downloads[job.id]};await setView('downloads',{retainScroll:true});toast('Download started.');return;}
   s.cloudConfig=await call('saveSettings',body);toast('Saved.');render({retainScroll:true});
  }catch(err){toast(err?.message||String(err),'error')}
 });
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setView('library').then(()=>$('#search')?.focus());return;}
- if(e.key==='Escape'){if(!$('#modal').classList.contains('hidden'))closeModal();else if(s.search){s.search='';render();}}
+ if(e.key==='Escape'){if(!$('#modal').classList.contains('hidden'))closeModal();else if(s.props)closeSheet();else if(s.search){s.search='';$('#search').value='';if(s.view==='library')render();else renderShelf();}}
+ if(['ArrowDown','ArrowUp'].includes(e.key)&&e.target.closest?.('#shelf')){const rows=[...document.querySelectorAll('#search,#shelfList button')],next=rows[rows.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)];if(next){e.preventDefault();next.focus();}}
  if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();setView('library');}
- if(e.ctrlKey&&['1','2','3','4','5','6','7'].includes(e.key)){e.preventDefault();setView(({1:'library',2:'multiplayer',3:'downloads',4:'saves',5:'consoles',6:'friends',7:'catalog'})[e.key]);}
+ if(e.ctrlKey&&['1','2','3','4','5'].includes(e.key)){e.preventDefault();setView(({1:'store',2:'library',3:'friends',4:'profile',5:'downloads'})[e.key]);}
 });
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();});
+// A window over the page keeps the Tab key inside it.
+document.addEventListener('keydown',e=>{const top=[$('#modal'),$('#sheet')].find(el=>!el.classList.contains('hidden'));if(e.key!=='Tab'||!top)return;const all=[...top.querySelectorAll('button:not([disabled]),input,a[href],select')];if(!all.length)return;const first=all[0],last=all.at(-1);if(!top.contains(document.activeElement)){e.preventDefault();first.focus();}else if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
 if(native){
  native.onUpdateState(data=>{const old=s.update?.phase;s.update=data;$('#updateDock').innerHTML=updateDock(data);if(s.view==='settings')render({retainScroll:true});if(data.phase==='ready'&&old!=='ready')toast('Update ready. It installs when you close REVIVE.');});
  native.updateStatus().then(data=>{s.update=data;$('#updateDock').innerHTML=updateDock(data);if(s.view==='settings')render({retainScroll:true});}).catch(err=>console.warn('Update status unavailable',err));
- native.onMyCloud(state=>{s.myCloud=state;if(s.view==='game'&&$('#modal').classList.contains('hidden'))render({retainScroll:true});});
+ native.onMyCloud(state=>{s.myCloud=state;if(s.view==='game')render({retainScroll:true});else renderShelf();});
  native.myCloud().then(state=>{s.myCloud=state;}).catch(()=>{});
  native.onLibraryChanged(()=>refreshLibrary({background:true}).catch(err=>toast(err.message,'error')));
- native.onGameSession(data=>{s.runningGames=s.runningGames.filter(id=>id!==data.id);if(['starting','playing'].includes(data.status))s.runningGames.push(data.id);s.running=s.runningGames[0]||null;if(['game','library','catalog'].includes(s.view))render({retainScroll:true});});
+ native.onGameSession(data=>{s.runningGames=s.runningGames.filter(id=>id!==data.id);if(['starting','playing'].includes(data.status))s.runningGames.push(data.id);s.running=s.runningGames[0]||null;if(['game','library','catalog'].includes(s.view))render({retainScroll:true});else renderShelf();});
  native.onGameTrouble(message=>toast(message,'error'));
  native.onDownloadChanged(data=>{s.downloads[data.id]={...(s.downloads[data.id]||{}),...data};$('#downloadCount').textContent=Object.values(s.downloads).filter(j=>['queued','downloading'].includes(j.status)).length||'';if(s.view==='downloads'&&!document.activeElement?.closest('#downloadForm'))render({retainScroll:true});if(data.status==='complete')toast(`${data.name} downloaded.`);if(data.status==='error')toast(`${data.name}: ${data.error}`,'error');});
 }
 replaceIcons();
-async function initialize(){if(native){const [info,jobs]=await Promise.all([call('appInfo'),call('listDownloads')]);s.version=info.version;s.runningGames=info.runningGames;s.downloads={...Object.fromEntries(jobs.map(job=>[job.id,job])),...s.downloads};}await refreshLibrary();}
-initialize().catch(err=>toast(err.message,'error'));
+async function initialize(){if(native){const [info,jobs]=await Promise.all([call('appInfo'),call('listDownloads')]);s.version=info.version;s.runningGames=info.runningGames;s.downloads={...Object.fromEntries(jobs.map(job=>[job.id,job])),...s.downloads};}
+ try{opening.name(localStorage.getItem('revive.name')||'');}catch{}
+ // With few covers of their own, the free games that come with Revive fill the opening.
+ const own=()=>s.games.map(game=>s.artwork[game.id]);let free=[];
+ if(native)call('freeGames').then(list=>{free=(s.freeGames=list).map(game=>game.picture);if(own().filter(Boolean).length<8)opening.pictures([...own(),...free]);}).catch(()=>{});
+ await refreshLibrary({background:true,onCover:(done,total)=>{opening.progress(done,total);if(done===total||done%12===0)opening.pictures([...own(),...(done<8?free:[])]);}});
+ try{const place=JSON.parse(localStorage.getItem('revive.place')||'null');if(place?.view==='game'&&s.view==='library'&&s.games.some(game=>game.id===place.id)){s.selected=place.id;s.view='game';render();}}catch{}
+ opening.progress(1,1);
+}
+initialize().catch(err=>toast(err.message,'error')).finally(()=>opening.done());
 
 // Social beta refreshes only while the Friends screen is active; don't interrupt draft messages.
 setInterval(async()=>{if(!native||s.view!=='friends'||document.activeElement?.closest('#messageForm,#friendInviteForm,#socialAuthForm'))return;try{await refreshFriends();}catch(e){console.warn('REVIVE social refresh:',e.message);}},10000);

@@ -1,21 +1,20 @@
 import {icon} from '../modules/icons.mjs';
 import {escapeHTML as esc,duration,dateLabel,bytes as size} from '../modules/format.mjs';
 import {btn,art} from '../modules/shared.mjs';
-import {cloudCard,moveOf,moveText} from './cloud.mjs';
+import {cloudCard,cloudWord,moveOf,moveText} from './cloud.mjs';
 import {profile} from '../modules/profiles.mjs';
 export function gameView(s){
  const g=s.games.find(v=>v.id===s.selected);if(!g)return '';
  const p=profile(g.compatibilityId||g.title),emulated=g.kind==='emulated',active=(s.runningGames||[]).includes(g.id)||s.running===g.id;
- const away=!!g.away,move=moveOf(g,s);
- const facts=[away?`In your cloud · ${size(g.cloud?.size||0)}`:'',g.lastPlayedAt?`Last played ${dateLabel(g.lastPlayedAt)}`:'Never played',g.minutes?duration(g.minutes):'',emulated?esc(g.platformLabel||g.platform||''):''].filter(Boolean).join(' · ');
- return `<button type="button" class="btn quiet back" data-action="library">${icon('back',18)}<span>Library</span></button>
- <section class="game-hero">${art(g,'hero',s.artwork[g.id],s.wholeArt?.[g.id])}<div class="resume-copy"><h1>${esc(g.title)}</h1><p>${facts}</p><div class="actions">${away?(move?btn('cloud-pause','Pause',{ico:'cloud'}):btn('cloud-get',g.cloudStopped?'Continue download':'Get it back',{kind:'primary',ico:'download'})):btn('play',active?'Running':'Play',{kind:'primary',ico:'play',attrs:active||move?'disabled':''})}<button type="button" class="btn icon-only" data-action="favorite" aria-pressed="${!!g.favorite}" aria-label="Favorite" title="Favorite">${icon('star',18)}</button><button type="button" class="btn icon-only" data-action="artwork" aria-label="Change cover" title="Change cover">${icon('image',18)}</button></div>${away&&move?moveText(move):''}${away&&g.cloudStopped?.message?`<p class="error">${esc(g.cloudStopped.message)}</p>`:''}</div></section>
- <div class="columns"><div class="stack">
-  <section class="card"><h2>Multiplayer</h2><p class="lead">${g.builtin?'One player':emulated?'Depends on the emulator':esc(p.support)}</p><p>${g.builtin?'Playing with a friend is not ready for this game yet.':emulated?'Online play depends on the emulator, its core and the game.':esc(p.verdict)}</p><div class="actions">${g.builtin?'':btn('multiplayer','What to try',{ico:'users'})}${p.links.map(l=>`<a class="link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ${icon('external',14)}</a>`).join('')}</div></section>
-  ${away?'':`<section class="card"><h2>Game not working?</h2><p>Check its files for what is missing.</p><div class="actions">${btn('diagnostics','Check this game',{ico:'cpu'})}</div></section>`}
- </div><div class="stack">
-  ${cloudCard(g,s)}
-  ${away?'':`<section class="card"><h2>Saves</h2><p>${g.saveDir&&!g.builtin?`<span class="path">${esc(g.saveDir)}</span>`:g.builtin?'This game saves by itself.':'Choose where this game keeps its saves to back them up.'}</p><div class="actions">${g.saveDir?btn('saves','Backups',{ico:'shield'}):''}${g.builtin?'':btn('pick-save',g.saveDir?'Change folder':'Choose folder',{ico:'folder'})}</div></section>
-  <section class="card"><h2>Files</h2><p class="path">${esc(g.exe)}</p>${emulated&&!g.builtin?`<p>${esc(g.emulatorId||'No emulator set')}</p>`:''}<div class="actions">${btn('reveal','Open folder',{ico:'folder'})}${emulated&&!g.builtin?btn('consoles','Emulator',{ico:'gamepad'}):''}${btn('rename','Rename')}${btn('remove','Remove',{kind:'danger'})}</div></section>`}
+ const away=!!g.away,move=moveOf(g,s),missing=!away&&g.available===false,cloud=cloudWord(g,s);
+ const main=away?(move?btn('cloud-pause','Pause',{kind:'big',ico:'cloud'}):btn('cloud-get',g.cloudStopped?'Continue download':'Install',{kind:'primary big',ico:'download'})):btn('play',active?'Playing':'Play',{kind:'primary big',ico:'play',attrs:active||move||missing?'disabled':''});
+ const facts=[['Last played',g.lastPlayedAt?dateLabel(g.lastPlayedAt):'Never'],['Playtime',g.minutes?duration(g.minutes):'None yet'],...(cloud?[['Cloud',cloud]]:[]),['Plays on',emulated?g.platformLabel||g.platform||'Console':'PC']];
+ const tool=(action,ico,label,attrs='')=>`<button type="button" class="btn icon-only" data-action="${action}" aria-label="${label}" title="${label}" ${attrs}>${icon(ico,18)}</button>`;
+ return `<section class="game-hero"><div class="hero-picture">${art(g,'wide',s.artwork[g.id],true)}<h1 title="${esc(g.title)}">${esc(g.title)}</h1></div>
+ <div class="playbar">${main}<dl>${facts.map(([name,value])=>`<div><dt>${name}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl><div class="actions">${tool('favorite','star','Favorite',`aria-pressed="${!!g.favorite}"`)}${tool('properties','settings','Properties')}</div></div>
+ ${away&&move?`<div class="playbar-note">${moveText(move)}</div>`:''}${away&&g.cloudStopped?.message?`<p class="error playbar-note">${esc(g.cloudStopped.message)}</p>`:''}${missing?`<p class="error playbar-note">The game file is not where it was. Put it back, or remove the game in Properties.</p>`:''}</section>
+ <div class="columns">${cloudCard(g,s)}<div class="stack">
+  ${away?`<section class="card"><h2>Size</h2><p>${size(g.cloud?.size||0)}</p></section>`:`<section class="card"><h2>Saves</h2><p>${g.builtin?'This game saves by itself, and comes back to the same spot.':g.saveDir?'Back them up any time.':'Choose where this game keeps its saves to back them up.'}</p><div class="actions">${g.builtin&&!g.saveDir?'':btn('properties',g.saveDir?'Backups':'Set up saves',{ico:'shield',attrs:'data-tab="saves"'})}</div></section>`}
+  <section class="card"><h2>Play together</h2><p>${g.builtin?'Playing with a friend is not ready for this game yet.':emulated?'Depends on the game.':esc(p.verdict)}</p>${g.builtin||emulated?'':`<div class="actions">${btn('properties','What to try',{ico:'users',attrs:'data-tab="together"'})}</div>`}</section>
  </div></div>`;
 }

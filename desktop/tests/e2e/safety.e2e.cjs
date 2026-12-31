@@ -18,7 +18,7 @@ test('Add a game takes a game or a calm refusal, and every page still opens',asy
     const opening=gameWindow(app);await library.click('[data-action=play]');const game=await opening;await game.waitForSelector('#screen:not([hidden])');await wait(400);await game.evaluate(()=>window.play.exit()).catch(()=>{});await until(()=>app.windows().length===1,'close');
     assert.ok(fs.readFileSync(own).equals(good),'the person\'s own file was changed');
     fs.rmSync(own);await library.click('[data-view=library]');await wait(200);await library.evaluate(()=>window.revive.listGames().then(([g])=>window.revive.launchGame(g.id))).then(()=>assert.fail('a missing file opened'),error=>assert.match(error.message,/missing/i));
-    for(const view of ['library','consoles','catalog','downloads','saves','multiplayer','friends','diagnostics','settings']){await library.click(`[data-view=${view}]`);await library.waitForSelector('.page-title');await wait(250);await library.screenshot({path:path.join(shots,`page-${view}.png`)});}
+    for(const view of ['library','catalog','store','friends','profile','downloads','settings','consoles','multiplayer','diagnostics','saves']){if(['consoles','multiplayer','diagnostics','saves'].includes(view))await library.click('[data-view=settings]');await library.click(`[data-view=${view}]`);await wait(250);await library.screenshot({path:path.join(shots,`page-${view}.png`)});}
   }finally{await app.close();}
 });
 test('a game window cannot reach the internet, the PC or the library',async()=>{

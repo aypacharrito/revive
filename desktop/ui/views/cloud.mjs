@@ -8,8 +8,15 @@ export function moveText(job){
  const text=job.status==='waiting'?'Waiting for the game before it':job.status==='pausing'?'Pausing':done>=100?'Checking every file':`${bytes(job.bytes)} of ${bytes(job.total)}${left?` · ${left<60?`${left} s`:left<5400?`${Math.ceil(left/60)} min`:`${Math.round(left/3600)} h`} left`:''}`;
  return `<div class="move"><progress value="${done}" max="100" aria-label="${job.kind==='upload'?'Upload':'Download'} progress"></progress><p>${text}</p></div>`;
 }
-export function cloudCard(g,s){
- const c=s.myCloud||{state:'unknown'},job=moveOf(g,s),card=(text,actions='',more='')=>`<section class="card" id="cloudCard"><h2>Your cloud</h2><p>${text}</p>${more}${actions?`<div class="actions">${actions}</div>`:''}</section>`;
+/** One or two words for the bar under the picture. Empty until it is really known. */
+export function cloudWord(g,s){
+ const job=moveOf(g,s);
+ if(job)return job.kind==='upload'?'Uploading':'Downloading';
+ return g.away?'Only in your cloud':g.cloud?'Saved in your cloud':s.myCloud?.state==='ready'?'Not uploaded':'';
+}
+export const cloudCard=(g,s)=>`<section class="card" id="cloudCard"><h2>Your cloud</h2>${cloudBody(g,s)}</section>`;
+export function cloudBody(g,s){
+ const c=s.myCloud||{state:'unknown'},job=moveOf(g,s),card=(text,actions='',more='')=>`<p>${text}</p>${more}${actions?`<div class="actions">${actions}</div>`:''}`;
  if(job)return card(job.kind==='upload'?'Uploading. You can keep using Revive.':'Coming back to this PC.',btn('cloud-pause','Pause',{attrs:job.status==='pausing'?'disabled':''}),moveText(job));
  const trouble=g.cloudStopped?.message&&!g.away?`<p class="error">${esc(g.cloudStopped.message)}</p>`:'';
  if(c.state==='signed-out')return card('Keep your games in your own cloud, so they don\u2019t fill up this PC.',btn('friends','Sign in',{ico:'cloud'}));
