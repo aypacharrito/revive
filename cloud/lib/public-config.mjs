@@ -7,5 +7,5 @@ export function publicConfig(env=process.env) {
   const u=new URL(url);
   if(u.protocol==='https:'&&/^[a-z0-9-]+\.supabase\.co$/.test(u.hostname) && u.pathname==='/' && (key.startsWith('sb_publishable_')||key.startsWith('eyJ'))){social={url:u.origin,anonKey:key};}
  }catch{}
- return {network:'REVIVE',version:1,social,catalogUrl:env.REVIVE_PUBLIC_ORIGIN||'https://revive-omega-five.vercel.app',requiresLogin:true};
+ return {network:'REVIVE',version:1,social,catalogUrl:env.REVIVE_PUBLIC_ORIGIN||'https://revive.akroven.app',requiresLogin:true};
 }

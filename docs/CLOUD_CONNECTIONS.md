@@ -1,3 +1,18 @@
+# REVIVE cloud: where it runs now
+
+REVIVE's website and `/api` run together as one Cloudflare Worker on Akroven, at <https://revive.akroven.app>. Vercel and Upstash are no longer used.
+
+- **Akroven project settings:** type *Full-stack app*, root `cloud`, build script `build`, output `dist`.
+- **Settings to add (all server-only):** `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `OPENAI_API_KEY`, and `REVIVE_OWNER_TOKEN` for source review.
+- **R2 key:** read and write on REVIVE's own bucket only.
+- **Online status and AI limits** are tiny files in that bucket under `presence/` and `usage/`. Each player reuses one file, and a player counts as offline after 110 seconds.
+- **Check:** `/api/health` should show `r2`, `presence`, `supabase` and `ai` as `true`.
+- **Test:** `npm test` in `cloud/` runs the built Worker in Cloudflare's runtime with stand-in services.
+
+The older notes below describe the Vercel and Upstash setup and are kept for history.
+
+---
+
 # REVIVE v0.7: GitHub + Vercel + Supabase + Upstash + Cloudflare R2
 
 This is a **guided setup**, not an automatic provisioning system. Connecting cloud providers may require signing into accounts, authorizing integrations, and selecting paid or free plans. Never place secrets in a GitHub commit, desktop installer, chat, or screenshot.

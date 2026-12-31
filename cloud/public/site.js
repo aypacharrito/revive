@@ -43,7 +43,7 @@
   installer.addEventListener('click', e => { if (installer.getAttribute('aria-disabled') === 'true') e.preventDefault(); });
   const donate = document.getElementById('donation-link');
   const note = document.getElementById('donation-note');
-  // The server reads DONATION_URL from Vercel, keeping configuration off the client.
+  // The server reads DONATION_URL from Akroven, keeping configuration off the client.
   fetch('/api/donation-config', { cache: 'no-store' })
     .then(r => r.ok ? r.json() : null)
     .then(data => {

@@ -25,7 +25,7 @@ export async function friendOwnersFor(req,userId,{env=process.env,request=fetch}
  if(!UUID.test(userId||''))throw Error('Invalid player');
  const config=publicConfig(env).social;if(!config)throw Error('Accounts unavailable');
  const query=new URLSearchParams({select:'sender_id,recipient_id,status',status:'eq.accepted',or:`(sender_id.eq.${userId},recipient_id.eq.${userId})`,limit:'250'});
- const r=await request(`${config.url}/rest/v1/friend_requests?${query}`,{headers:{apikey:config.anonKey,Authorization:req.headers.authorization},redirect:'error',signal:AbortSignal.timeout(9000)});
+ const r=await request(`${config.url}/rest/v1/friend_requests?${query}`,{headers:{apikey:config.anonKey,Authorization:req.headers.authorization},redirect:'manual',signal:AbortSignal.timeout(9000)});
  if(!r.ok)throw Error('Friend access check failed');const rows=await r.json();if(!Array.isArray(rows))throw Error('Invalid friends response');
  const owners=new Set([userId]);for(const row of rows){if(row.status!=='accepted')continue;const other=row.sender_id===userId?row.recipient_id:row.recipient_id===userId?row.sender_id:null;if(UUID.test(other||''))owners.add(other);}
  return [...owners];
