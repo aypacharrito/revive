@@ -37,7 +37,7 @@ function bestCard(present, known = []) {
 function pictureFor(card, height) {
   const power = strength(card), tall = Number.isFinite(height) && height > 0 ? height : 1080;
   const fit = (lines, most) => Math.max(1, Math.min(Math.ceil(tall / lines), most));
-  return { power, dolphin: { scale: fit(480, [1, 2, 4, 6][power]), smooth: power >= 2 }, psp: { scale: fit(272, [1, 4, 8, 10][power]) } };
+  return { power, dolphin: { scale: fit(480, [1, 2, 4, 6][power]), smooth: power >= 2 }, psp: { scale: fit(272, [1, 4, 8, 10][power]), vulkan: power >= 2 } };
 }
 async function look({ gpuInfo, height, windows = process.platform === 'win32', run = reg }) {
   const [info, text] = await Promise.all([Promise.resolve().then(gpuInfo).catch(() => null), windows ? run(['query', CLASS, '/s']) : null]);

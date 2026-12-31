@@ -18,7 +18,7 @@ test('the picture fits the screen and never asks too much of a light card',()=>{
   const strong={vendorId:N,name:'x',memory:8*GB},light={vendorId:I,name:'UHD'};
   assert.deepEqual([720,1080,1440,2160,4320].map(tall=>pictureFor(strong,tall).dolphin.scale),[2,3,3,5,6]);assert.deepEqual([720,1080,2160].map(tall=>pictureFor(light,tall).dolphin.scale),[2,2,2]);
   assert.deepEqual([1080,2160].map(tall=>pictureFor(strong,tall).psp.scale),[4,8]);assert.equal(pictureFor(light,2160).psp.scale,4);
-  for(const tall of [0,-1,NaN,undefined])assert.equal(pictureFor(strong,tall).dolphin.scale,3);assert.equal(pictureFor(null,1080).dolphin.scale,1);
+  for(const tall of [0,-1,NaN,undefined])assert.equal(pictureFor(strong,tall).dolphin.scale,3);assert.equal(pictureFor(null,1080).dolphin.scale,1);assert.deepEqual([strong,light,null].map(card=>pictureFor(card,1080).psp.vulkan),[true,false,false]);
 });
 test('another PC gets its own choice, because nothing is kept',async()=>{
   const pc=(gpuDevice,height,text)=>look({gpuInfo:async()=>({gpuDevice}),height,windows:true,run:async()=>text});

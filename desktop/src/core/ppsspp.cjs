@@ -18,7 +18,9 @@ const controls = () => `[ControlMapping]\n${Object.entries(CONTROLS).map(([name,
 /** These hold on every start: no first questions, no updates of its own, nothing shown online. */
 const settingsFor = picture => ({
   General: { FirstRun: 'False', CheckForNewVersion: 'False', AutoRun: 'True', DiscordRichPresence: 'False', ShowMenuBar: 'False' },
-  Graphics: { FullScreen: 'True', LowLatencyPresent: 'True', InternalResolution: String(picture?.scale || 0) }
+  Graphics: { FullScreen: 'True', LowLatencyPresent: 'True',
+    // PPSSPP would try Vulkan first and stop with a question where a card has none. Direct3D 11 works on every PC.
+    GraphicsBackend: picture?.vulkan ? '3 (VULKAN)' : '2 (DIRECT3D11)', InternalResolution: String(picture?.scale || 0) }
 });
 /** PPSSPP rewrites its whole settings file when it closes. Only the lines above are changed, the rest stays. */
 function patch(text, wanted) {

@@ -32,11 +32,11 @@ test('a PSP game goes in from any console button, once',()=>{
 });
 test('each PC gets its own picture, and what the person changed stays',()=>{
   const game={platform:'psp',exe:put('one.iso',bytes)},home=psp.prepare(root,game,{psp:{scale:4}}),ini=path.join(home,'PSP','SYSTEM','ppsspp.ini'),keys=path.join(home,'PSP','SYSTEM','controls.ini'),read=()=>fs.readFileSync(ini,'utf8');
-  assert.match(read(),/InternalResolution = 4\n/);assert.match(read(),/FirstRun = False/);
+  assert.match(read(),/InternalResolution = 4\n/);assert.match(read(),/GraphicsBackend = 2 \(DIRECT3D11\)/);assert.match(read(),/FirstRun = False/);
   fs.writeFileSync(ini,'\uFEFF[General]\r\nFirstRun = True\r\nLanguage = es_ES\r\n[Sound]\r\nInternalResolution = 99\r\n[Graphics]\r\nInternalResolution = 4\r\nFrameSkip = 0');fs.writeFileSync(keys,'mine');
-  psp.prepare(root,game,{psp:{scale:8}});const text=read();
+  psp.prepare(root,game,{psp:{scale:8,vulkan:true}});const text=read();
   assert.match(text,/\[Graphics\][^[]*InternalResolution = 8/);assert.match(text,/\[Sound\]\nInternalResolution = 99/);assert.match(text,/Language = es_ES/);assert.match(text,/FirstRun = False/);assert.equal(text.match(/FirstRun/g).length,1);assert.equal(fs.readFileSync(keys,'utf8'),'mine');
-  psp.prepare(root,game,{psp:{scale:8}});assert.equal(read(),text);
+  assert.match(text,/GraphicsBackend = 3 \(VULKAN\)/);psp.prepare(root,game,{psp:{scale:8,vulkan:true}});assert.equal(read(),text);
 });
 test('one button never leaves the game by accident, and every button has a key',()=>{
   assert.deepEqual(psp.CONTROLS.Pause,['1-111','20-108:20-109']);const uses=Object.values(psp.CONTROLS).flat();assert.equal(new Set(uses).size,uses.length);
