@@ -47,6 +47,32 @@ jobs:
           name: REVIVE-Windows-installer
           path: desktop/dist/*.exe
           retention-days: 14
+  # The same disc from the source, so a broken console shows up in two minutes.
+  plays-discs:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+        working-directory: desktop
+      - run: node scripts/get-dolphin.mjs
+        working-directory: desktop
+      - name: Get the test disc
+        shell: bash
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/disc.zip" "https://sourceforge.net/projects/testsuite240p/files/OldFiles/Gamecube/GameCube-240pSuite-1.7.zip/download"
+          echo "ebe50b0afd36ee8ae499e751647c1eada4c5eb469d5340b1be109f68d151b781  $RUNNER_TEMP/disc.zip" | sha256sum -c -
+          7z x -y -o"$RUNNER_TEMP/disc" "$RUNNER_TEMP/disc.zip"
+      - run: node --test tests/e2e/dolphin.e2e.cjs
+        working-directory: desktop
+        env:
+          REVIVE_DISC: ${{ runner.temp }}\disc\GameCube-240pSuite-1.7.iso
+          REVIVE_PRINT: '1'
   # An older installed copy has to turn into the new one with nobody touching it.
   updates-itself:
     runs-on: windows-latest
