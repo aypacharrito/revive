@@ -1,7 +1,6 @@
 // A person's own games, kept for them alone in REVIVE's private bucket.
 // Everything lives under private/<account>/<game>/. A game is cut into parts named after their contents, so an upload
 // that stopped goes on where it left off, and only the account that is signed in can ever be given a link.
-import {DeleteObjectsCommand,GetObjectCommand,ListObjectsV2Command,PutObjectCommand} from '@aws-sdk/client-s3';
 import {ID_PATTERN} from './presence.mjs';
 export const PART_LIMIT=64*1024*1024,ROOT='private/',MAX_PARTS=8000,LINK_SECONDS=3600;
 const HASH=/^[0-9a-f]{64}$/,MD5=/^[0-9a-f]{32}$/,SAVES_KEPT=5;
@@ -19,19 +18,21 @@ export function cleanPart(part){
 const text=(value,max)=>typeof value==='string'&&value.length<=max?value:null;
 const folderOf=(user,id)=>{if(!ID_PATTERN.test(user)||!ID_PATTERN.test(id||''))throw fail(400,'Invalid game');return `${ROOT}${user}/${id.toLowerCase()}/`;};
 const partKey=(folder,part)=>`${folder}parts/${part.sha256}-${part.size}`;
-async function listAll({client,Bucket},Prefix){
- const found=[];let ContinuationToken;
- do{const page=await client.send(new ListObjectsV2Command({Bucket,Prefix,ContinuationToken}));found.push(...page.Contents||[]);ContinuationToken=page.IsTruncated?page.NextContinuationToken:undefined;}while(ContinuationToken);
- return found.map(item=>({key:item.Key,size:Number(item.Size)||0,etag:String(item.ETag||'').replace(/"/g,'')}));
-}
-const readJson=async({client,Bucket},Key)=>{try{return JSON.parse(await (await client.send(new GetObjectCommand({Bucket,Key}))).Body.transformToString());}catch(error){if(error?.$metadata?.httpStatusCode===404||error?.name==='NoSuchKey')return null;throw error;}};
-const writeJson=({client,Bucket},Key,value)=>client.send(new PutObjectCommand({Bucket,Key,Body:JSON.stringify(value),ContentType:'application/json'}));
-async function removeKeys({client,Bucket},keys){
- for(let at=0;at<keys.length;at+=1000){const result=await client.send(new DeleteObjectsCommand({Bucket,Delete:{Quiet:true,Objects:keys.slice(at,at+1000).map(Key=>({Key}))}}));if(result.Errors?.length)throw Error('Some parts could not be removed');}
-}
 const sum=items=>items.reduce((total,item)=>total+item.size,0);
 
-export function createMyGames({store,sign,limit}){
+/** `s3` holds the storage commands, so this file runs without any package. */
+export function createMyGames({store,sign,limit,s3}){
+ const {DeleteObjectsCommand,GetObjectCommand,ListObjectsV2Command,PutObjectCommand}=s3;
+ async function listAll({client,Bucket},Prefix){
+  const found=[];let ContinuationToken;
+  do{const page=await client.send(new ListObjectsV2Command({Bucket,Prefix,ContinuationToken}));found.push(...page.Contents||[]);ContinuationToken=page.IsTruncated?page.NextContinuationToken:undefined;}while(ContinuationToken);
+  return found.map(item=>({key:item.Key,size:Number(item.Size)||0,etag:String(item.ETag||'').replace(/"/g,'')}));
+ }
+ const readJson=async({client,Bucket},Key)=>{try{return JSON.parse(await (await client.send(new GetObjectCommand({Bucket,Key}))).Body.transformToString());}catch(error){if(error?.$metadata?.httpStatusCode===404||error?.name==='NoSuchKey')return null;throw error;}};
+ const writeJson=({client,Bucket},Key,value)=>client.send(new PutObjectCommand({Bucket,Key,Body:JSON.stringify(value),ContentType:'application/json'}));
+ async function removeKeys({client,Bucket},keys){
+  for(let at=0;at<keys.length;at+=1000){const result=await client.send(new DeleteObjectsCommand({Bucket,Delete:{Quiet:true,Objects:keys.slice(at,at+1000).map(Key=>({Key}))}}));if(result.Errors?.length)throw Error('Some parts could not be removed');}
+ }
  const usage=async()=>sum(await listAll(store,ROOT));
  const inPlace=(objects,folder,parts)=>{const have=new Map(objects.map(item=>[item.key,item]));return parts.filter(part=>{const item=have.get(partKey(folder,part));return !(item&&item.size===part.size&&item.etag===part.md5);});};
  // Nothing that a finished game or a kept save still needs is ever swept.
