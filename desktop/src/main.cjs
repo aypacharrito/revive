@@ -18,6 +18,9 @@ const { networkReadiness } = require('./core/network.cjs');
 const { ENGINES, SYSTEMS, CONSOLE_ENDINGS, platformOf, importConsoleGame, buildLaunch, status: emulatorStatus, gpuGuidance } = require('./core/consoles.cjs');
 const { shelf: freeShelf, addFreeGame } = require('./core/free-games.cjs');
 const { createPlayerHost, registerScheme } = require('./player.cjs');
+const { createMyCloud, createAsk } = require('./core/my-cloud.cjs');
+const { createCloudLibrary } = require('./core/cloud-library.cjs');
+const { readGame } = require('./core/roms.cjs');
 const { createUpdateService } = require('./update-service.cjs');
 const social = require('./core/social.cjs');
 const {DEFAULT_ORIGIN,currentOrigin,fetchPublicConfig}=require('./core/public-config.cjs');
@@ -31,6 +34,7 @@ let updates;
 let downloads;
 let covers;
 let player;
+let mine;
 let leaving = false;
 const gameSessions = new Set();
 const runningGames = new Set();
@@ -80,6 +84,7 @@ function sessionEnded(id, token, started) {
   const current = listGames().find(g => g.id === id);
   if (current) setGame(id, { minutes: (current.minutes || 0) + Math.round((Date.now() - started) / 6000) / 10 });
   stateEvent('library:changed');
+  mine?.played(id);
 }
 function requireSecretSafe() {
   if (!safeStorage.isEncryptionAvailable()) throw new Error('OS credential encryption is not available. Cloud passwords and tokens cannot be saved safely on this machine.');
@@ -165,11 +170,37 @@ function inspectAsync(game) {
     worker.once('exit',code=>{if(code!==0){clearTimeout(timeout);reject(Error(`Game scan worker exited (${code}).`));}});
   });
 }
+/** Folders that hold many things. A game found loose in one is never taken whole. */
+const sharedFolders = () => [...['home', 'desktop', 'documents', 'downloads', 'appData', 'userData', 'temp'].map(name => app.getPath(name)), ...['ProgramFiles', 'ProgramFiles(x86)', 'ProgramData', 'SystemRoot', 'PUBLIC', 'LOCALAPPDATA'].map(name => process.env[name])].filter(Boolean);
+const signedInAs = () => { try { return settings().socialSession ? currentSocialSession().user.id : null; } catch { return null; } };
+function startCloud() {
+  const shared = sharedFolders();
+  mine = createCloudLibrary({
+    cloud: createMyCloud({ shared, api: createAsk({ origin: () => catalogOrigin(settings().catalogUrl || DEFAULT_ORIGIN), token: async () => (await socialAuth()).session.access_token }) }),
+    account: signedInAs, games: listGames, write: list => writeLibrary(resolveFiles().library, list), shared,
+    gamesFolder: path.join(app.getPath('home'), 'Revive Games'), backups: resolveFiles().backups, running: id => runningGames.has(id),
+    // A built-in game always keeps its save in the same place, even before it was ever opened on this PC.
+    saveDirOf: game => { if (SYSTEMS[game.platform]?.engine !== 'builtin') return game.saveDir; try { return player.saveFolder(readGame(game.exe).print); } catch { return game.saveDir; } },
+    emit: state => stateEvent('mine:changed', state), changed: () => { stateEvent('library:changed'); covers?.run(); }
+  });
+}
 /** A running game would write its own save over the restored one. */
 const closedFirst = id => { if (runningGames.has(id)) throw Error('Close the game first.'); };
 function register() {
   // Only the library window may ask for these. A game window has its own short list in player.cjs.
   const handle = (channel, answer) => ipcMain.handle(channel, (event, ...values) => { if (!win || event.sender !== win.webContents) throw Error('Not allowed.'); return answer(event, ...values); });
+  handle('mine:status', () => mine.status());
+  handle('mine:refresh', () => mine.refresh());
+  handle('mine:look', (_e, id) => mine.look(id));
+  handle('mine:folder', async (_e, id) => {
+    const game = selectedGame(id), choice = await dialog.showOpenDialog(win, { title: 'Choose the game’s whole folder', defaultPath: game.root, properties: ['openDirectory'] });
+    return choice.canceled ? null : mine.chooseFolder(id, choice.filePaths[0]);
+  });
+  handle('mine:upload', (_e, id) => { mine.start('upload', id); return mine.status(); });
+  handle('mine:get', (_e, id) => { mine.start('download', id); return mine.status(); });
+  handle('mine:pause', (_e, id) => mine.pause(id));
+  handle('mine:free', (_e, id) => mine.free(id));
+  handle('mine:remove', (_e, id) => mine.remove(id));
   handle('app:info', () => ({ version: app.getVersion(), runningGames: [...runningGames] }));
   handle('download:list', () => downloads.list());
   handle('download:pause', (_e, id) => downloads.pause(id));
@@ -206,11 +237,12 @@ function register() {
     const r=await social.signIn(await socialConfig(),email,password);
     if(!r?.access_token || !r?.user?.id)throw Error('Sign in did not return a valid account. Verify your email.');
     saveSocialSession({access_token:r.access_token,refresh_token:r.refresh_token,user:r.user,expiresAt:Date.now()+r.expires_in*1000});
+    mine.refresh().catch(()=>{});
     return {id:r.user.id,email:r.user.email};
   });
   handle('social:signout',()=>{
     const s=settings();delete s.socialSession;
-    fs.writeFileSync(resolveFiles().settings,JSON.stringify(s,null,2),{mode:0o600});return true;
+    fs.writeFileSync(resolveFiles().settings,JSON.stringify(s,null,2),{mode:0o600});mine.refresh().catch(()=>{});return true;
   });
   handle('social:status',async()=>{
     const s=settings();try{await socialConfig();}catch(err){return {configured:false,signedIn:false,error:err.message};}
@@ -315,7 +347,7 @@ function register() {
   });
   handle('library:addCandidate', (_e, file) => addGame(file));
   handle('library:remove', (_e, id) => {
-    selectedGame(id);
+    if (selectedGame(id).cloud?.account && selectedGame(id).cloud.account === signedInAs()) throw Error('This game is in your cloud. Remove it from your cloud first.');
     writeLibrary(resolveFiles().library, listGames().filter(g => g.id !== id));
     return true; // removes launcher entry only, never game files
   });
@@ -331,8 +363,10 @@ function register() {
   handle('library:play', async (_e, id) => {
     const game = selectedGame(id);
     if (runningGames.has(id)) throw Error('This game is already running.');
+    if (game.away) throw Error('This game is in your cloud. Get it back first.');
+    if (mine.busy(id)) throw Error('This game is still moving. Wait or pause it first.');
     if (!fs.existsSync(game.exe)) throw new Error('Game file missing. Please import again.');
-    const launch = game.kind === 'emulated' ? buildLaunch(game, settings()) : { command: game.exe, args: [], cwd: game.root };
+    const launch = game.kind === 'emulated' ? buildLaunch(game, settings()) : { command: game.exe, args: [], cwd: path.dirname(game.exe) };
     runningGames.add(id);
     stateEvent('game:session', { id, status: 'starting' });
     const notStarted = error => { runningGames.delete(id); stateEvent('game:session', { id, status: 'failed' }); throw error; };
@@ -413,6 +447,7 @@ if (primaryInstance) app.whenReady().then(() => {
       if (!leaving && win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
     }
   });
+  startCloud();
   register();
   const titleBar = () => nativeTheme.shouldUseDarkColors ? {color:'#111a30',symbolColor:'#f4f6fb',height:42} : {color:'#edf2fb',symbolColor:'#0f1930',height:42};
   nativeTheme.on('updated', () => { if (win && !win.isDestroyed() && process.platform !== 'darwin') win.setTitleBarOverlay(titleBar()); });
@@ -423,7 +458,7 @@ if (primaryInstance) app.whenReady().then(() => {
   });
   win.webContents.on('will-navigate',(event)=>event.preventDefault());
   win.loadFile(path.join(__dirname, '../ui/index.html'));
-  win.webContents.once('did-finish-load', () => { updates.start(); covers.run(); });
+  win.webContents.once('did-finish-load', () => { updates.start(); covers.run(); mine.refresh().catch(() => {}); });
 });
 // A game that is open saves before Revive leaves.
 app.on('before-quit', event => {

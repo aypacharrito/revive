@@ -21,12 +21,21 @@ async function launch(profile, args = []) {
   return { app, library };
 }
 const gameWindow = app => until(() => app.windows().find(page => page.url().startsWith('revive-play:')), 'the game window');
-/** A small fingerprint of what the game shows, read from the window itself. */
+/** What the game shows, one color for each of its own pixels. A window that is one pixel taller than the last time
+ *  (Windows does that when it goes full screen) must not look like a different game. */
 async function picture(app, name) {
-  const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows().find(item => item.webContents.getURL().startsWith('revive-play:')).webContents.capturePage()).toPNG().toString('base64'));
-  const bytes = Buffer.from(png, 'base64');
-  if (name) fs.writeFileSync(path.join(shots, `${name}.png`), bytes);
-  return bytes;
+  const shot = await app.evaluate(async ({ BrowserWindow }) => {
+    const { webContents } = BrowserWindow.getAllWindows().find(item => item.webContents.getURL().startsWith('revive-play:'));
+    const place = await webContents.executeJavaScript(`(() => { const c = document.querySelector('#screen'), r = c.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, wide: innerWidth, columns: c.game.width, rows: c.game.height }; })()`);
+    const image = await webContents.capturePage(), { width, height } = image.getSize(), pixels = image.toBitmap(), full = Math.round(Math.sqrt(pixels.length / 4 / width / height)), scale = width * full / place.wide, seen = [];
+    for (let row = 0; row < place.rows; row++) for (let column = 0; column < place.columns; column++) {
+      const x = Math.floor((place.x + (column + 0.5) * place.w / place.columns) * scale), y = Math.floor((place.y + (row + 0.5) * place.h / place.rows) * scale), at = (y * width * full + x) * 4;
+      seen.push(pixels[at], pixels[at + 1], pixels[at + 2]);
+    }
+    return { png: image.toPNG().toString('base64'), seen: Buffer.from(seen).toString('base64') };
+  });
+  if (name) fs.writeFileSync(path.join(shots, `${name}.png`), Buffer.from(shot.png, 'base64'));
+  return Buffer.from(shot.seen, 'base64');
 }
 const choose = (app, file) => app.evaluate(({ dialog }, chosen) => { dialog.showOpenDialog = async () => ({ canceled: !chosen, filePaths: chosen ? [chosen] : [] }); }, file);
 const profile = () => fs.mkdtempSync(path.join(os.tmpdir(), 'revive-e2e-'));

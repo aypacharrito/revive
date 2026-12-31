@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { steadyRename } = require('./steady-rename.cjs');
 
 const IGNORED_EXES = /(?:unins|uninstall|setup|install|crash|report|redist|dxsetup|vcredist|launcher_update|updater|eac|easyanticheat|unitycrashhandler)/i;
 function readLibrary(file) {
@@ -17,7 +18,7 @@ function writeLibrary(file, games) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, JSON.stringify({ version: 1, games }, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  steadyRename(tmp, file);
 }
 function titleFromExe(exe) {
   return path.basename(exe, path.extname(exe)).replace(/[_-]/g, ' ').replace(/\s+/g, ' ').trim();

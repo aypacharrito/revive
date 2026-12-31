@@ -24,7 +24,7 @@ const HEADERS = {
 /** Must run before the app is ready. */
 const registerScheme = () => protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
-function createPlayerHost({ saveRoot, preferences, onStart, onStop, retroarch = () => null, startLimit = 30000, flushLimit = 3000 }) {
+function createPlayerHost({ saveRoot, preferences, onStart, onStop, retroarch = () => null, startLimit = 30000, flushLimit = 3000, saveLimit = 15000 }) {
   const store = createSaveStore(saveRoot, ENGINE), open = new Map();
   let ready = false;
   function prepare() {
@@ -47,6 +47,7 @@ function createPlayerHost({ saveRoot, preferences, onStart, onStop, retroarch = 
     ipcMain.handle('player:ready', event => { const play = from(event); store.opened(play.print); play.bytes = null; play.started(); });
     ipcMain.handle('player:failed', event => from(event).failed(Error('This game did not start. Its file may be damaged.')));
     ipcMain.handle('player:save', (event, value) => store.store(from(event).print, value));
+    ipcMain.handle('player:flushing', event => from(event).flushing?.());
     ipcMain.handle('player:flushed', event => from(event).finish());
     ipcMain.handle('player:exit', event => from(event).window.close());
     ipcMain.handle('player:sound', (event, on) => { from(event); preferences.write({ playerSound: !!on }); });
@@ -84,6 +85,8 @@ function createPlayerHost({ saveRoot, preferences, onStart, onStop, retroarch = 
         if (closing) return;
         // The game hands over its last save first. If it does not answer, it closes anyway with the save from a moment ago.
         closing = setTimeout(() => end(), flushLimit);
+        // Once it answers, a slow disk gets more time.
+        item.flushing = () => { clearTimeout(closing); closing = setTimeout(() => end(), saveLimit); };
         window.webContents.send('player:flush');
       });
       window.webContents.on('render-process-gone', () => end(Error(`${game.title} closed by itself. Your last save is safe.`)));

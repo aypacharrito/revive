@@ -29,3 +29,10 @@ test('every free game has a maker, a licence, a source, a picture and the right 
   assert.ok(shelf(library).every(item=>item.gameId&&item.picture));assert.ok(shelf([]).every(item=>!item.gameId));
 });
 test('a free game that was changed is not added',()=>{const {root}=make(),fake=path.join(root,'fake');fs.cpSync(path.join(__dirname,'../free-games'),fake,{recursive:true});fs.appendFileSync(path.join(fake,'2048','2048.gb'),'x');assert.throws(()=>addFreeGame('2048',path.join(root,'out'),[],fake),/damaged/);assert.throws(()=>addFreeGame('../x',root,[],fake),/not in the free games/);});
+
+test('a file that Windows holds for a moment is still saved, and a real refusal is still told',()=>{
+  const {steadyRename}=require('../src/core/steady-rename.cjs');const held=code=>Object.assign(Error(code),{code});let tries=0;
+  steadyRename('a','b',{rename:()=>{if(++tries<4)throw held('EPERM');}});assert.equal(tries,4);
+  assert.throws(()=>steadyRename('a','b',{rename:()=>{throw held('EACCES');},limit:60}),/EACCES/);
+  tries=0;assert.throws(()=>steadyRename('a','b',{rename:()=>{tries++;throw held('ENOENT');}}),/ENOENT/);assert.equal(tries,1);
+});
