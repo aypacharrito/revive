@@ -6,6 +6,7 @@ Part 'A clean install'
 Wipe
 $t = [Diagnostics.Stopwatch]::StartNew(); $p = Start-Process $New -PassThru
 $h = Wait-For { Setup-Window } 15; $ms = $t.ElapsedMilliseconds
+Check 'our own unpacker can read the package' (Wait-For { Test-Path "$App.new" } 10) 'if not, the app has a new kind of file: see README, Kinds of files'
 Check 'our window shows' ($null -ne $h) "after $ms ms"
 Check 'no Windows installer window beside it' ([N]::FindWindow('#32770', 'REVIVE Setup') -eq [IntPtr]::Zero)
 1..8 | ForEach-Object { Shot-Window "install-$_"; Start-Sleep -Milliseconds 120 }

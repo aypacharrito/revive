@@ -7,12 +7,13 @@ extern "C" {
 #include "lzma/7zCrc.h"
 #include "lzma/Bcj2.h"
 #include "lzma/Bra.h"
+#include "lzma/Delta.h"
 #include "lzma/Lzma2Dec.h"
 #include "lzma/LzmaDec.h"
 }
 
 static const ISzAlloc A = { SzAlloc, SzFree };
-enum { M_COPY = 0, M_LZMA2 = 0x21, M_LZMA = 0x30101, M_X86 = 0x3030103, M_BCJ2 = 0x303011B };
+enum { M_COPY = 0, M_LZMA2 = 0x21, M_LZMA = 0x30101, M_X86 = 0x3030103, M_BCJ2 = 0x303011B, M_DELTA = 3, M_ARM = 0x3030501, M_ARMT = 0x3030701, M_ARM64 = 0xA };
 
 // ---- reading the package from memory
 struct Mem { ILookInStream vt; const BYTE *p; size_t size, pos; };
@@ -77,7 +78,7 @@ void PackageClose(Package *p) {
 // ---- unpacking
 struct Stream { DWORD method; const BYTE *in; size_t inSize; BYTE prop[5]; BYTE *out; size_t outSize; };
 struct Block {                 // one folder of the package: usually one file
-    UInt32 index, nStreams; Stream s[4]; bool x86, bcj2; const BYTE *rc; size_t rcSize;
+    UInt32 index, nStreams; Stream s[4]; DWORD filter; unsigned delta; bool bcj2; const BYTE *rc; size_t rcSize;
     size_t size; volatile LONG left; volatile LONG ready; CRITICAL_SECTION lock;
 };
 struct Task { Block *b; int stream; const BYTE *in; size_t inSize, outAt, outSize; };   // outSize 0: the whole stream
@@ -129,6 +130,7 @@ static bool splitLzma2(Run *r, Block *b, int si) {
     return out == s->outSize;
 }
 
+static bool isFilter(const CSzCoderInfo &c) { return c.MethodID == M_DELTA ? c.PropsSize == 1 : !c.PropsSize && (c.MethodID == M_X86 || c.MethodID == M_ARM || c.MethodID == M_ARMT || c.MethodID == M_ARM64); }
 static Result plan(Run *r) {
     CSzArEx *db = r->db; const BYTE *base = r->p->view + r->p->at;
     r->nBlocks = db->db.NumFolders;
@@ -150,8 +152,9 @@ static Result plan(Run *r) {
                 f.NumBonds != 3 || f.Bonds[0].InIndex != 5 || f.Bonds[0].OutIndex != 0 || f.Bonds[1].InIndex != 4 || f.Bonds[1].OutIndex != 1 ||
                 f.Bonds[2].InIndex != 3 || f.Bonds[2].OutIndex != 2) return R_UNSUPPORTED;
             b->bcj2 = true; b->nStreams = 3;
-        } else if (f.NumCoders == 2 && f.Coders[1].MethodID == M_X86 && f.NumPackStreams == 1 && f.PackStreams[0] == 0 &&
-                   f.NumBonds == 1 && f.Bonds[0].InIndex == 1 && f.Bonds[0].OutIndex == 0) { b->x86 = true; b->nStreams = 1; }
+        } else if (f.NumCoders == 2 && isFilter(f.Coders[1]) && f.NumPackStreams == 1 && f.PackStreams[0] == 0 &&
+                   f.NumBonds == 1 && f.Bonds[0].InIndex == 1 && f.Bonds[0].OutIndex == 0) {
+            b->filter = f.Coders[1].MethodID; b->nStreams = 1; if (b->filter == M_DELTA) b->delta = props[f.Coders[1].PropsOffset] + 1u; }
         else if (f.NumCoders == 1 && f.NumPackStreams == 1) b->nStreams = 1;
         else return R_UNSUPPORTED;
         static const int packOf[3] = { 3, 2, 0 };
@@ -250,10 +253,20 @@ static HANDLE create(const wchar_t *path) {
     return CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
 }
 
-// Undo the x86 filter, check every file's fingerprint and write it.
+// 7-Zip rearranges some files so they pack smaller: programs by processor, sound files by delta. This puts them back.
+static void unfilter(Block *b) {
+    BYTE *d = b->s[0].out; size_t n = b->size; UInt32 x86 = Z7_BRANCH_CONV_ST_X86_STATE_INIT_VAL; BYTE state[DELTA_STATE_SIZE];
+    switch (b->filter) {
+    case M_X86: z7_BranchConvSt_X86_Dec(d, n, 0, &x86); break;
+    case M_ARM: z7_BranchConv_ARM_Dec(d, n, 0); break;
+    case M_ARMT: z7_BranchConv_ARMT_Dec(d, n, 0); break;
+    case M_ARM64: z7_BranchConv_ARM64_Dec(d, n, 0); break;
+    case M_DELTA: Delta_Init(state); Delta_Decode(state, b->delta, d, n); break;
+    }
+}
+// Undo the filter, check every file's fingerprint and write it.
 static void finish(Run *r, Block *b) {
-    CBcj2Dec d; BYTE *chunk = 0; const size_t CH = 1 << 20; UInt32 x86 = Z7_BRANCH_CONV_ST_X86_STATE_INIT_VAL;
-    if (b->x86) z7_BranchConvSt_X86_Dec(b->s[0].out, b->size, 0, &x86);
+    CBcj2Dec d; BYTE *chunk = 0; const size_t CH = 1 << 20; if (b->filter) unfilter(b);
     if (b->bcj2) {
         d.bufs[0] = b->s[2].out; d.lims[0] = d.bufs[0] + b->s[2].outSize;
         d.bufs[1] = b->s[1].out; d.lims[1] = d.bufs[1] + b->s[1].outSize;

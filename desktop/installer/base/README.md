@@ -38,3 +38,7 @@ A silent update (`/S`) does the same without a window. If the package can't be r
 ## Signing and scripts
 
 The installer, a silent update and the uninstaller start no PowerShell or command window. electron-builder's ordinary installer starts hidden PowerShell to see whether the app is open; `customCheckAppRunning` replaces that with direct Windows calls, so keep it. Once an app is signed and `publisherName` is set, electron-updater itself starts hidden PowerShell to check each download. Give it our own check through `verifyUpdateCodeSignature` before the first signed release.
+
+## Kinds of files
+
+7-Zip rearranges some files before packing them: programs by processor, `.wav` sound by delta. Our unpacker knows x86, ARM, ARM64 and delta. Any other kind makes the whole package go the ordinary, slower way, where Cancel and a power cut are less safe. So run the Installer check whenever an app starts to ship new kinds of files. `tests/unpack.cpp` unpacks one package, to compare with `diff`.
