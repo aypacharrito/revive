@@ -1,10 +1,7 @@
 name: Installer check
-# Installs, updates, breaks and removes the real installer on Windows. Runs only when the installer changes.
+# Installs, updates, breaks and removes the real installer on Windows. Started by hand after the installer changes, because it uses about an hour of build time.
 on:
   workflow_dispatch:
-  push:
-    branches-ignore: [main]
-    paths: ['desktop/installer/**', '.github/workflows/installer-check.yml']
 permissions:
   contents: read
 jobs:
