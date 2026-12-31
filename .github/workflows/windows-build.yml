@@ -76,7 +76,7 @@ jobs:
   # An older installed copy has to turn into the new one with nobody touching it.
   updates-itself:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,13 +86,14 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
         working-directory: desktop
-      - name: Build an older and a newer version
+      - name: Build three versions
         shell: bash
         working-directory: desktop
         run: |
           npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=dist-older
           npm run dist:win
-      - name: Let the older one update itself
+          npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=dist-newest
+      - name: Let the older one update itself, twice in a row
         shell: bash
         working-directory: desktop
-        run: node tests/update/real-update.cjs "$PWD/dist-older/REVIVE-Setup-0.0.1.exe" "$PWD/dist"
+        run: node tests/update/real-update.cjs "$PWD/dist-older/REVIVE-Setup-0.0.1.exe" "$PWD/dist" "$PWD/dist-newest"
