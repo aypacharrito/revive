@@ -10,7 +10,7 @@
     "test": "node --test tests/*.test.cjs",
     "dist:win": "node scripts/get-emulators.mjs && electron-builder --win nsis --x64 --publish never",
     "check": "node --check src/main.cjs && node --check src/preload.cjs && node --test tests/*.test.cjs",
-    "test:app": "node --test --test-concurrency=3 tests/e2e/play.e2e.cjs tests/e2e/nes.e2e.cjs tests/e2e/safety.e2e.cjs tests/e2e/cloud.e2e.cjs tests/e2e/layout.e2e.cjs tests/e2e/pad.e2e.cjs tests/e2e/back.e2e.cjs && node --test --test-force-exit --test-concurrency=1 tests/e2e/dolphin.e2e.cjs tests/e2e/psp.e2e.cjs"
+    "test:app": "node --test --test-timeout=150000 --test-force-exit --test-concurrency=3 tests/e2e/play.e2e.cjs tests/e2e/nes.e2e.cjs tests/e2e/safety.e2e.cjs tests/e2e/cloud.e2e.cjs tests/e2e/layout.e2e.cjs tests/e2e/pad.e2e.cjs tests/e2e/back.e2e.cjs && node --test --test-timeout=240000 --test-force-exit --test-concurrency=1 tests/e2e/dolphin.e2e.cjs tests/e2e/psp.e2e.cjs"
   },
   "devDependencies": {
     "electron": "44.7.0",
