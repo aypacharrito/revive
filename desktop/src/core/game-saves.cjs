@@ -5,6 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { steadyRename } = require('./steady-rename.cjs');
 const SAVE = 'game.sav', SPOT = 'resume.json', TRYING = 'resume.trying';
 const MAX_SAVE = 1024 * 1024, MAX_SPOT = 4 * 1024 * 1024;
 const print = bytes => crypto.createHash('sha256').update(bytes || Buffer.alloc(0)).digest('hex');
@@ -13,7 +14,7 @@ function swapIn(file, data) {
   const next = `${file}.new`;
   const handle = fs.openSync(next, 'w', 0o600);
   try { fs.writeFileSync(handle, data); fs.fsyncSync(handle); } finally { fs.closeSync(handle); }
-  fs.renameSync(next, file);
+  steadyRename(next, file);
 }
 function readIf(file, limit) {
   try { return fs.statSync(file).size <= limit ? fs.readFileSync(file) : null; } catch (error) { if (error.code === 'ENOENT') return null; throw error; }

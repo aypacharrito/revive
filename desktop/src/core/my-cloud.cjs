@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { validRelative } = require('./backups.cjs');
+const { steadyRename } = require('./steady-rename.cjs');
 const MB = 1024 * 1024, MAX_FILES = 100000, AT_ONCE = 3;
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
 const hash = (kind, bytes) => crypto.createHash(kind).update(bytes).digest('hex');
@@ -199,7 +200,7 @@ function createMyCloud({ api, checkLink = storageLink, fetcher = (...ask) => fet
     const good = async n => { try { return hash('sha256', await readPart(staging, index.files, { start: starts[n], size: game.parts[n].size })) === game.parts[n].sha256; } catch { return false; } };
     await pool([...game.parts.keys()], async n => { if (!await good(n)) { await bring(n); if (!await good(n)) throw Error('This game could not be written to this PC. Check the disk.'); } }, signal);
     for (const file of index.files) { const place = path.join(staging, file.path); if (fs.statSync(place).size !== file.size) throw Error('This game could not be written to this PC. Check the disk.'); fs.utimesSync(place, new Date(file.time), new Date(file.time)); }
-    fs.renameSync(staging, target); fs.rmSync(notes, { force: true });
+    steadyRename(staging, target); fs.rmSync(notes, { force: true });
     return { exe: path.join(target, ...game.entry.split('/')), index: game.index.sha256, size: at, updatedAt: game.updatedAt };
   }
 
@@ -213,7 +214,7 @@ function createMyCloud({ api, checkLink = storageLink, fetcher = (...ask) => fet
     else {
       // Moving the folder first proves Windows lets go of all of it. Nothing is half deleted.
       const away = `${found.root}.revive-clearing`;
-      try { fs.renameSync(found.root, away); } catch (error) { blocked(error); }
+      try { steadyRename(found.root, away); } catch (error) { blocked(error); }
       fs.rmSync(away, { recursive: true, force: true, maxRetries: 3 });
     }
     return found.size;

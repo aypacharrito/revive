@@ -9,6 +9,6 @@ contextBridge.exposeInMainWorld('play', Object.freeze({
   exit: () => ipcRenderer.invoke('player:exit'),
   sound: on => ipcRenderer.invoke('player:sound', on),
   fullscreen: () => ipcRenderer.invoke('player:fullscreen'),
-  onFlush: fn => ipcRenderer.on('player:flush', () => fn()),
+  onFlush: fn => ipcRenderer.on('player:flush', () => { ipcRenderer.invoke('player:flushing').catch(() => {}); fn(); }),
   onScreen: fn => ipcRenderer.on('player:screen', (_event, on) => fn(on))
 }));
