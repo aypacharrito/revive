@@ -43,8 +43,9 @@ test('nothing leaves the PC unless the cloud has these exact files',async()=>{
  assert.equal(fs.existsSync(game.exe),true);w.box.set(key,good);await w.cloud.free(game);assert.equal(fs.existsSync(game.root),false);
 });
 test('a dropped connection is tried again; a damaged or strange answer never lands',async()=>{
- let drops=0;const w=await world({trouble:()=>++drops%3===0?new Response(null,{status:500}):null}),game=sample(),before=all(game.root);
- await w.cloud.upload(game);const target=path.join(tmp(),'Back');await w.cloud.download(ID,target);assert.deepEqual(all(target),before);
+ // Every request fails once. A shared count could fail the same part five times when parts travel side by side.
+ const once=new Set(),w=await world({trouble:(m,k)=>once.has(m+k)?null:(once.add(m+k),new Response(null,{status:500}))}),game=sample(),before=all(game.root);
+ await w.cloud.upload(game);const target=path.join(tmp(),'Back');await w.cloud.download(ID,target);assert.deepEqual(all(target),before);assert.ok(once.size>4);
  const x=await world({trouble:(m,k)=>m==='GET'&&k.endsWith('-1000')?new Response(Buffer.alloc(1000)):null});await x.cloud.upload(game);const bad=path.join(tmp(),'Bad');
  await assert.rejects(x.cloud.download(ID,bad),/damaged/);assert.equal(fs.existsSync(bad),false);
  for(const url of ['http://x.r2.cloudflarestorage.com/a','https://evil.example/a','https://r2.cloudflarestorage.com.evil.example/','https://a:b@x.r2.cloudflarestorage.com/'])assert.throws(()=>storageLink(url),/unknown address/);
