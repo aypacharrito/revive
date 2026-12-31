@@ -36,6 +36,6 @@ test('every game has its own saves, which stay with it when the file is moved or
 test('the game opens alone, full screen, with no questions, and its name can not become an option',()=>{
   const game={platform:'wii',exe:'C:\\games\\--config bad.iso'},{command,args}=dolphin.launchWith('C:\\R\\Dolphin.exe','C:\\home',game);
   assert.equal(command,'C:\\R\\Dolphin.exe');assert.equal(args[0],'--batch');assert.deepEqual(args.slice(-2),['--exec',game.exe]);assert.ok(args.includes('Dolphin.Analytics.Enabled=False'));assert.ok(args.includes('Dolphin.Interface.ConfirmStop=False'));
-  assert.equal(dolphin.dolphinIn(root),null);assert.equal(dolphin.dolphinIn(undefined),null);
+  assert.equal(dolphin.programIn(root),null);assert.equal(dolphin.programIn(undefined),null);
   const card=status({},()=>false,['dolphin']).find(engine=>engine.id==='dolphin');assert.equal(card.configured,true);assert.equal(card.bundled,true);assert.equal(status({},()=>false).find(engine=>engine.id==='dolphin').configured,false);
 });

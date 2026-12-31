@@ -30,6 +30,7 @@ jobs:
           7z x -y -o"$RUNNER_TEMP/disc" "$RUNNER_TEMP/disc.zip"
       # Plays real games in the finished app, the way a person does.
       - name: Test the built app
+        timeout-minutes: 9
         run: npm run test:app
         working-directory: desktop
         env:
@@ -60,7 +61,7 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
         working-directory: desktop
-      - run: node scripts/get-dolphin.mjs
+      - run: node scripts/get-emulators.mjs
         working-directory: desktop
       - name: Get the test disc
         shell: bash
@@ -68,7 +69,7 @@ jobs:
           curl -fsSL --retry 5 -o "$RUNNER_TEMP/disc.zip" "https://sourceforge.net/projects/testsuite240p/files/OldFiles/Gamecube/GameCube-240pSuite-1.7.zip/download"
           echo "ebe50b0afd36ee8ae499e751647c1eada4c5eb469d5340b1be109f68d151b781  $RUNNER_TEMP/disc.zip" | sha256sum -c -
           7z x -y -o"$RUNNER_TEMP/disc" "$RUNNER_TEMP/disc.zip"
-      - run: node --test --test-force-exit tests/e2e/dolphin.e2e.cjs
+      - run: node --test --test-force-exit --test-concurrency=1 tests/e2e/dolphin.e2e.cjs tests/e2e/psp.e2e.cjs
         working-directory: desktop
         env:
           REVIVE_DISC: ${{ runner.temp }}\disc\GameCube-240pSuite-1.7.iso
@@ -76,7 +77,7 @@ jobs:
   # An older installed copy has to turn into the new one with nobody touching it.
   updates-itself:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,13 +87,14 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
         working-directory: desktop
-      - name: Build an older and a newer version
+      - name: Build three versions
         shell: bash
         working-directory: desktop
         run: |
           npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=dist-older
           npm run dist:win
-      - name: Let the older one update itself
+          npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=dist-newest
+      - name: Let the older one update itself, twice in a row
         shell: bash
         working-directory: desktop
-        run: node tests/update/real-update.cjs "$PWD/dist-older/REVIVE-Setup-0.0.1.exe" "$PWD/dist"
+        run: node tests/update/real-update.cjs "$PWD/dist-older/REVIVE-Setup-0.0.1.exe" "$PWD/dist" "$PWD/dist-newest"
