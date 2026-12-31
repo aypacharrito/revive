@@ -1,4 +1,4 @@
-/** Turns keys and controllers into Game Boy buttons. Each source keeps its own list, so letting go of one never releases the other. */
+/** Turns keys and controllers into the console's buttons. Each source keeps its own list, so letting go of one never releases the other. */
 export const KEYS = Object.freeze({ ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', KeyX: 'A', KeyZ: 'B', KeyA: 'L', KeyS: 'R', Enter: 'Start', NumpadEnter: 'Start', Backspace: 'Select' });
 const PAD = Object.freeze({ 0: 'A', 1: 'B', 2: 'B', 3: 'A', 4: 'L', 5: 'R', 6: 'L', 7: 'R', 8: 'Select', 9: 'Start', 12: 'Up', 13: 'Down', 14: 'Left', 15: 'Right' });
 const GUIDE = 16, STICK = 0.5, HOLD = 600;
@@ -12,12 +12,15 @@ export function readPad(pad) {
 }
 export function createControls({ press, release, menu, now = () => performance.now() }) {
   const sources = new Map(), down = new Set(), swallowed = new Map(), pads = new Map();
-  let paused = false;
+  let paused = false, most = 1;
+  /** With two players, the keyboard and the first controller are player one and the next controller is player two. */
+  const playerOf = id => id === 'keys' || most === 1 ? 1 : Math.min(most, Math.max(1, [...pads.keys()].sort().indexOf(id) + 1));
   function apply() {
     const wanted = new Set();
-    if (!paused) for (const held of sources.values()) for (const name of held) wanted.add(name);
-    for (const name of down) if (!wanted.has(name)) { down.delete(name); release(name); }
-    for (const name of wanted) if (!down.has(name)) { down.add(name); press(name); }
+    if (!paused) for (const [id, held] of sources) for (const name of held) wanted.add(`${playerOf(id)} ${name}`);
+    const say = (tell, item) => { const [player, name] = item.split(' '); tell(name, Number(player)); };
+    for (const item of down) if (!wanted.has(item)) { down.delete(item); say(release, item); }
+    for (const item of wanted) if (!down.has(item)) { down.add(item); say(press, item); }
   }
   function key(code, isDown) {
     const name = KEYS[code];
@@ -56,5 +59,5 @@ export function createControls({ press, release, menu, now = () => performance.n
     if (!on) for (const id of pads.keys()) sources.set(id, new Set());
     apply();
   }
-  return { key, poll, pause, down };
+  return { key, poll, pause, down, players: count => { most = count; } };
 }

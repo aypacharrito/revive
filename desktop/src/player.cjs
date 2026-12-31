@@ -9,11 +9,13 @@ const { createSaveStore, oldSavePlaces } = require('./core/game-saves.cjs');
 const SCHEME = 'revive-play', HOME = `${SCHEME}://app/`;
 const ENGINE_FOLDER = path.dirname(require.resolve('@thenick775/mgba-wasm'));
 const ENGINE = `mgba-wasm ${require('@thenick775/mgba-wasm/package.json').version}`;
+const NES_FILE = require.resolve('jsnes');
+const NES_ENGINE = `jsnes ${JSON.parse(fs.readFileSync(path.join(path.dirname(NES_FILE), '../package.json'), 'utf8')).version}`;
 const PAGES = path.join(__dirname, '../player');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.data': 'application/octet-stream', '.woff2': 'font/woff2' };
 // Only these files exist as far as the game window is concerned.
 const FILES = new Map([
-  ['/', path.join(PAGES, 'index.html')], ['/player.css', path.join(PAGES, 'player.css')], ['/player.mjs', path.join(PAGES, 'player.mjs')], ['/controls.mjs', path.join(PAGES, 'controls.mjs')],
+  ['/', path.join(PAGES, 'index.html')], ['/player.css', path.join(PAGES, 'player.css')], ['/player.mjs', path.join(PAGES, 'player.mjs')], ...['controls.mjs', 'gameboy.mjs', 'nes.mjs', 'nes-sound.mjs'].map(name => [`/${name}`, path.join(PAGES, name)]), ['/engine/jsnes.js', NES_FILE],
   ['/dm-sans.woff2', path.join(__dirname, '../ui/fonts/dm-sans.woff2')],
   ...['mgba.js', 'mgba.wrapper.js', 'mgba.wasm', 'mgba.data'].map(name => [`/engine/${name}`, path.join(ENGINE_FOLDER, name)])
 ]);
@@ -25,7 +27,8 @@ const HEADERS = {
 const registerScheme = () => protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 function createPlayerHost({ saveRoot, preferences, onStart, onStop, retroarch = () => null, startLimit = 30000, flushLimit = 3000, saveLimit = 15000 }) {
-  const store = createSaveStore(saveRoot, ENGINE), open = new Map();
+  // An exact spot only fits the engine that made it, so each engine marks its own.
+  const stores = { nes: createSaveStore(saveRoot, NES_ENGINE) }, store = createSaveStore(saveRoot, ENGINE), storeOf = kind => stores[kind] || store, open = new Map();
   let ready = false;
   function prepare() {
     if (ready) return;
@@ -41,12 +44,12 @@ function createPlayerHost({ saveRoot, preferences, onStart, onStop, retroarch = 
     own.setPermissionCheckHandler(() => false);
     const from = event => { const play = [...open.values()].find(item => item.contents === event.sender); if (!play) throw Error('Not allowed.'); return play; };
     ipcMain.handle('player:boot', event => {
-      const play = from(event), saved = store.load(play.print);
+      const play = from(event), saved = storeOf(play.kind).load(play.print);
       return { title: play.title, kind: play.kind, game: play.bytes, save: saved.save, spot: saved.spot, sound: preferences.read().playerSound !== false, fullscreen: play.window.isFullScreen() };
     });
     ipcMain.handle('player:ready', event => { const play = from(event); store.opened(play.print); play.bytes = null; play.started(); });
     ipcMain.handle('player:failed', event => from(event).failed(Error('This game did not start. Its file may be damaged.')));
-    ipcMain.handle('player:save', (event, value) => store.store(from(event).print, value));
+    ipcMain.handle('player:save', (event, value) => { const play = from(event); return storeOf(play.kind).store(play.print, value); });
     ipcMain.handle('player:flushing', event => from(event).flushing?.());
     ipcMain.handle('player:flushed', event => from(event).finish());
     ipcMain.handle('player:exit', event => from(event).window.close());

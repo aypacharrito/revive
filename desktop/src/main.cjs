@@ -296,7 +296,7 @@ function register() {
   handle('emulation:import',async(_e,platform)=>{
     if(!Object.hasOwn(SYSTEMS,platform))throw Error('Unsupported console.');
     const system=SYSTEMS[platform];
-    const chosen=await dialog.showOpenDialog(win,{title:`Import your own ${system.label} game file`,properties:['openFile'],filters:[{name:`${system.label} content`,extensions:system.engine==='builtin'?['gb','gbc','gba','zip']:system.ext}]});
+    const chosen=await dialog.showOpenDialog(win,{title:`Import your own ${system.label} game file`,properties:['openFile'],filters:[{name:`${system.label} content`,extensions:system.engine==='builtin'?['gb','gbc','gba','nes','zip']:system.ext}]});
     if(chosen.canceled)return null;
     const result=importConsoleGame(chosen.filePaths[0],platform,listGames());
     if(!result.existed){writeLibrary(resolveFiles().library,result.games);covers.run();}
