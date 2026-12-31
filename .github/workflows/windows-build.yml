@@ -30,6 +30,7 @@ jobs:
           7z x -y -o"$RUNNER_TEMP/disc" "$RUNNER_TEMP/disc.zip"
       # Plays real games in the finished app, the way a person does.
       - name: Test the built app
+        timeout-minutes: 9
         run: npm run test:app
         working-directory: desktop
         env:

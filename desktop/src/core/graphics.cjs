@@ -39,8 +39,10 @@ function pictureFor(card, height) {
   const fit = (lines, most) => Math.max(1, Math.min(Math.ceil(tall / lines), most));
   return { power, dolphin: { scale: fit(480, [1, 2, 4, 6][power]), smooth: power >= 2 }, psp: { scale: fit(272, [1, 4, 8, 10][power]), vulkan: power >= 2 } };
 }
-async function look({ gpuInfo, height, windows = process.platform === 'win32', run = reg }) {
-  const [info, text] = await Promise.all([Promise.resolve().then(gpuInfo).catch(() => null), windows ? run(['query', CLASS, '/s']) : null]);
+/** A driver that does not answer must not keep the game from opening. */
+const soon = (answer, limit) => { let timer; return Promise.race([answer, new Promise(done => { timer = setTimeout(done, limit, null); })]).finally(() => clearTimeout(timer)); };
+async function look({ gpuInfo, height, windows = process.platform === 'win32', run = reg, limit = 3000 }) {
+  const [info, text] = await Promise.all([soon(Promise.resolve().then(gpuInfo).catch(() => null), limit), windows ? run(['query', CLASS, '/s']) : null]);
   const { card, several } = bestCard(info?.gpuDevice, readCards(text));
   return { card, several, ...pictureFor(card, height) };
 }

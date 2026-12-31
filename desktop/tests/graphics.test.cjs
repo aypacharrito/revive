@@ -26,6 +26,7 @@ test('another PC gets its own choice, because nothing is kept',async()=>{
   const big=await pc([{vendorId:N,deviceId:0x28a0}],2160,LAPTOP),small=await pc([{vendorId:I,deviceId:0xa7a8}],1080,LAPTOP);
   assert.ok(args(big).includes('Graphics.Settings.InternalResolution=5'));assert.ok(args(big).includes('Graphics.Settings.ShaderCompilationMode=2'));assert.ok(args(small).includes('Graphics.Settings.InternalResolution=2'));assert.ok(args(small).includes('Graphics.Settings.ShaderCompilationMode=0'));
   const broken=await look({gpuInfo:()=>{throw Error('no');},height:1080,windows:true,run:async()=>null});assert.equal(broken.card,null);assert.equal(broken.dolphin.scale,1);
+  const silent=await look({gpuInfo:()=>new Promise(()=>{}),height:1080,windows:false,limit:20});assert.equal(silent.card,null);assert.equal(silent.psp.vulkan,false);
 });
 test('asks Windows for the strong card once, and never over a choice the person made',async()=>{
   const calls=[],run=answer=>async args=>{calls.push(args);return args[0]==='query'?answer:'';};
