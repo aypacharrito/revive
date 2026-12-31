@@ -1,25 +1,13 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
 const {createMyCloud,contentsOf,cuts,safeName,checkIndex,storageLink}=require('../src/core/my-cloud.cjs');
+const {memoryCloud}=require('./e2e/memory-cloud.cjs');
 const md5=b=>crypto.createHash('md5').update(b).digest('hex');
 const tmp=()=>fs.mkdtempSync(path.join(os.tmpdir(),'revive-cloud-'));
-/** The real server code, with storage kept in memory. */
-async function world({limit=1e9,chunk=1000,trouble=()=>null}={}){
- const {createMyGames}=await import('../../cloud/lib/my-games.mjs');
- const box=new Map(),log=[];
- const client={send:async c=>{const {input}=c,kind=c.constructor.name;
-  if(kind==='ListObjectsV2Command')return {Contents:[...box].filter(([k])=>k.startsWith(input.Prefix)).map(([Key,b])=>({Key,Size:b.length,ETag:`"${md5(b)}"`}))};
-  if(kind==='GetObjectCommand'){const b=box.get(input.Key);if(!b)throw Object.assign(Error('x'),{name:'NoSuchKey'});return {Body:{transformToString:async()=>b.toString()}};}
-  if(kind==='PutObjectCommand'){box.set(input.Key,Buffer.from(input.Body));return {};}
-  if(kind==='DeleteObjectsCommand'){for(const {Key} of input.Delete.Objects)box.delete(Key);return {};}throw Error(kind);}};
- const command=name=>({[name]:class{constructor(input){this.input=input;}}})[name],s3=Object.fromEntries(['DeleteObjectsCommand','GetObjectCommand','ListObjectsV2Command','PutObjectCommand'].map(n=>[n,command(n)]));
- const server=createMyGames({s3,store:{client,Bucket:'b'},limit,sign:async(_c,cmd)=>`https://x.r2.cloudflarestorage.com/${cmd.input.Key}`});
- const user='12345678-1234-4123-8123-123456789abc';
- const fetcher=async(url,{method='GET',body,signal})=>{signal?.throwIfAborted();const key=url.pathname.slice(1);log.push(`${method} ${key}`);const bad=trouble(method,key,log);if(bad)return bad;
-  if(method==='PUT'){box.set(key,Buffer.from(body));return new Response(null,{status:200});}
-  const b=box.get(key);return b?new Response(b):new Response(null,{status:404});};
- const cloud=createMyCloud({api:async(action,v={})=>server[action](user,JSON.parse(JSON.stringify(v))),fetcher,pause:1,limit:()=>chunk});
- return {cloud,box,log,puts:()=>log.filter(l=>l.startsWith('PUT')).length};
+async function world({limit=1e9,chunk=1000,trouble}={}){
+ const store=await memoryCloud({limit,trouble}),user='12345678-1234-4123-8123-123456789abc';
+ const cloud=createMyCloud({api:async(action,v={})=>store.server[action](user,JSON.parse(JSON.stringify(v))),fetcher:store.fetcher,pause:1,limit:()=>chunk});
+ return {cloud,...store,puts:()=>store.log.filter(l=>l.startsWith('PUT')).length};
 }
 const ID='aaaaaaaa-1111-4111-8111-111111111111';
 function pcGame(files){const root=path.join(tmp(),'My Game');for(const [name,data] of Object.entries(files)){const f=path.join(root,name);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,data);}return {id:ID,title:'My Game',exe:path.join(root,'game.exe'),root};}

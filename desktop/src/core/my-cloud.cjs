@@ -123,7 +123,7 @@ async function pool(items, work, signal) {
 const storageLink = url => { const link = new URL(url); if (link.protocol !== 'https:' || !link.hostname.endsWith('.r2.cloudflarestorage.com') || link.username || link.password) throw Error('The cloud gave an unknown address.'); return link; };
 
 /** `api(action, values)` asks Revive's server. Files go straight to storage with links that work for an hour. */
-function createMyCloud({ api, checkLink = storageLink, fetcher = fetch, shared = [], pause = 1500, limit = partSize }) {
+function createMyCloud({ api, checkLink = storageLink, fetcher = (...ask) => fetch(...ask), shared = [], pause = 1500, limit = partSize }) {
   /** Tries again after a dropped connection or an expired link, but not after a clear "no". */
   async function steady(work, signal) {
     for (let tries = 1; ; tries++) {
@@ -222,4 +222,12 @@ function createMyCloud({ api, checkLink = storageLink, fetcher = fetch, shared =
   const readSave = (id, save) => fetchPart(() => api('download', { id, save: save.sha256 }), save);
   return { upload, download, free, sendSave, readSave, list: () => api('list'), remove: id => api('remove', { id }) };
 }
-module.exports = { createMyCloud, contentsOf, cuts, checkIndex, safeName, storageLink };
+/** Asks Revive's server as the signed-in person. A clear "no" from the server is final; anything else may be tried again. */
+const createAsk = ({ origin, token }) => async (action, values = {}) => {
+  const answer = await fetch(`${origin()}/api/my-games`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await token()}` }, body: JSON.stringify({ action, ...values }), redirect: 'error', signal: AbortSignal.timeout(60000) })
+    .catch(() => { throw Error('Your cloud cannot be reached. Check the internet.'); });
+  const body = await answer.json().catch(() => ({}));
+  if (!answer.ok) throw Object.assign(Error(answer.status === 404 && !body.error ? 'Your cloud is not set up yet.' : String(body.error || 'Your cloud did not answer. Try again.').slice(0, 200)), { status: answer.status, final: answer.status < 500 });
+  return body;
+};
+module.exports = { createMyCloud, createAsk, contentsOf, cuts, checkIndex, safeName, storageLink };

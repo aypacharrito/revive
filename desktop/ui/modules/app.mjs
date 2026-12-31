@@ -1,6 +1,6 @@
 import {replaceIcons} from './icons.mjs';
 import {updateDock} from './updates.mjs';
-import {escapeHTML as esc} from './format.mjs';
+import {escapeHTML as esc,bytes} from './format.mjs';
 import {libraryView} from '../views/library.mjs';
 import {gameView} from '../views/game.mjs';
 import {multiplayerView} from '../views/multiplayer.mjs';
@@ -15,7 +15,7 @@ import {settingsView} from '../views/settings.mjs';
 const native=window.revive||null;
 const $=selector=>document.querySelector(selector);
 const previewGames=[{id:'demo-blur',title:'Blur',exe:'C:\\Games\\Blur\\Blur.exe',root:'C:\\Games\\Blur',minutes:169,saveDir:null,favorite:true,lastPlayedAt:'2026-10-08T17:30:00',addedAt:'2026-10-06T12:00:00'},{id:'demo-sunset',title:'Sunset Overdrive',exe:'C:\\Games\\Sunset Overdrive\\Sunset.exe',root:'C:\\Games\\Sunset Overdrive',minutes:62,saveDir:null,addedAt:'2026-10-07T12:00:00'},{id:'demo-arcade',title:'Midnight Rally',exe:'C:\\Games\\NextGame\\Game.exe',root:'C:\\Games\\NextGame',minutes:0,saveDir:null,addedAt:'2026-10-08T12:00:00'},{id:'demo-5',title:'Harbor Lights',exe:'C:\\Games\\Harbor Lights\\Game.exe',root:'C:\\Games\\Harbor Lights',minutes:410,saveDir:null,addedAt:'2026-10-05T12:00:00'},{id:'demo-4',title:'Star Courier',exe:'C:\\Games\\Star Courier\\Game.exe',root:'C:\\Games\\Star Courier',minutes:38,saveDir:null,kind:'emulated',platform:'PlayStation 2',addedAt:'2026-10-04T12:00:00'},{id:'demo-3',title:'Pixel Kart',exe:'C:\\Games\\Pixel Kart\\Game.exe',root:'C:\\Games\\Pixel Kart',minutes:95,saveDir:null,kind:'emulated',platform:'Game Boy Advance',addedAt:'2026-10-03T12:00:00'},{id:'demo-2',title:'Iron Valley',exe:'C:\\Games\\Iron Valley\\Game.exe',root:'C:\\Games\\Iron Valley',minutes:0,saveDir:null,addedAt:'2026-10-02T12:00:00'}];
-const s={native:!!native,version:'1.5.0',games:[],view:'library',selected:null,search:'',filter:'all',sort:'added',platform:'all',artwork:{},wholeArt:{},downloads:{},snapshots:[],report:null,advice:'',review:null,sourcePreview:null,networkReport:null,cloudConfig:{},running:null,runningGames:[],work:false,emulators:null,gpu:null,update:{phase:'development',version:'1.5.0',enabled:false},social:null,socialFriend:null,socialMessages:[],socialPresence:{},presenceCheckedAt:0,connectionStatus:null,catalog:[],catalogError:'',freeGames:[]};
+const s={native:!!native,version:'1.6.0',games:[],view:'library',selected:null,search:'',filter:'all',sort:'added',platform:'all',artwork:{},wholeArt:{},downloads:{},snapshots:[],report:null,advice:'',review:null,sourcePreview:null,networkReport:null,cloudConfig:{},running:null,runningGames:[],work:false,emulators:null,gpu:null,update:{phase:'development',version:'1.6.0',enabled:false},social:null,socialFriend:null,socialMessages:[],socialPresence:{},presenceCheckedAt:0,connectionStatus:null,catalog:[],catalogError:'',freeGames:[],myCloud:{state:'unknown',jobs:[]}};
 try{const saved=JSON.parse(localStorage.getItem('revive.library.preferences')||'{}');if(['added','az','recent','playtime'].includes(saved.sort))s.sort=saved.sort;if(['all','pc','console'].includes(saved.platform))s.platform=saved.platform;}catch{}
 function saveLibraryPreferences(){try{localStorage.setItem('revive.library.preferences',JSON.stringify({sort:s.sort,platform:s.platform}));}catch{}}
 const pages={library:libraryView,game:gameView,consoles:consolesView,friends:friendsView,catalog:catalogView,support:supportView,multiplayer:multiplayerView,downloads:downloadsView,saves:savesView,diagnostics:diagnosticsView,settings:settingsView};
@@ -61,6 +61,10 @@ async function refreshFriends({repaint=true}={}){
  if(repaint&&s.view==='friends') {render({retainScroll:true});const sc=$('#messageScroll');if(sc)sc.scrollTop=sc.scrollHeight;}
 }
 function showModal(markup){const el=$('#modal');el.innerHTML=`<div class="modal-card">${markup}</div>`;el.classList.remove('hidden');const b=el.querySelector('button');b?.focus();}
+function uploadSheet(look){
+ const pc=selectGame()?.kind!=='emulated';
+ showModal(`<div class="modal-head"><h2>Upload ${esc(look.title)}?</h2><p>${bytes(look.size)} in ${look.files} ${look.files===1?'file':'files'}. Only you can see it.</p><p class="path">${esc(look.folder)}</p></div><div class="modal-footer">${pc?'<button type="button" class="btn" data-action="cloud-folder">Wrong folder?</button>':''}<button type="button" class="btn" data-action="close-modal">Cancel</button><button type="button" class="btn primary" data-action="cloud-go">Upload</button></div>`);
+}
 function closeModal(){$('#modal').classList.add('hidden');$('#modal').innerHTML='';}
 function confirmAction(title,description,handler,button='Continue'){
  showModal(`<div class="modal-head"><h2>${esc(title)}</h2><p>${esc(description)}</p></div><div class="modal-footer"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="confirm-modal">${esc(button)}</button></div>`);
@@ -106,6 +110,14 @@ async function performAction(e){
    }
    case 'import-candidate':{const candidate=s.candidates?.[Number(target.dataset.index)];if(!candidate)return;const game=await call('importCandidate',candidate.exe);closeModal();s.selected=game.id;await refreshLibrary();await setView('game');toast(`${game.title} added.`);return;}
    case 'play':case 'play-recent':await call('launchGame',action==='play-recent'?target.dataset.id:id);await refreshLibrary({background:true});return;
+   case 'cloud-refresh':s.myCloud=await call('refreshMyCloud');render({retainScroll:true});return;
+   case 'cloud-look':uploadSheet(await call('lookAtUpload',id));return;
+   case 'cloud-folder':{const found=await call('chooseGameFolder',id);if(found)uploadSheet(found);return;}
+   case 'cloud-go':closeModal();s.myCloud=await call('uploadGame',id);render({retainScroll:true});return;
+   case 'cloud-get':s.myCloud=await call('getGameBack',id);render({retainScroll:true});return;
+   case 'cloud-pause':await call('pauseMove',id);return;
+   case 'cloud-free':confirmAction(`Free up ${bytes(g.cloud.size)}?`,`${g.title} leaves this PC and stays in your cloud. Get it back any time.`,async()=>{toast('Checking the cloud copy first.');const size=await call('freeSpace',id);await refreshLibrary({background:true});render({retainScroll:true});toast(`${bytes(size)} freed.`);},'Free up space');return;
+   case 'cloud-remove':confirmAction('Delete from your cloud?',g.away?`This is the only copy of ${g.title}. It cannot be undone.`:`${g.title} stays on this PC. The cloud copy and its cloud saves are deleted.`,async()=>{await call('removeFromCloud',id);await refreshLibrary({background:true});if(g.away)await setView('library');else render({retainScroll:true});toast('Deleted from your cloud.');},'Delete');return;
    case 'favorite':await call('toggleFavorite',id);await refreshLibrary();render({retainScroll:true});return;
    case 'artwork':{const updated=await call('selectArtwork',id);if(updated){s.artwork[id]=await call('artworkData',id);await readShape(id);await refreshLibrary();render({retainScroll:true});toast('Cover saved.');}return;}
    case 'reveal':await call('reveal',id);return;
@@ -160,6 +172,8 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();}
 if(native){
  native.onUpdateState(data=>{const old=s.update?.phase;s.update=data;$('#updateDock').innerHTML=updateDock(data);if(s.view==='settings')render({retainScroll:true});if(data.phase==='ready'&&old!=='ready')toast('Update ready. It installs when you close REVIVE.');});
  native.updateStatus().then(data=>{s.update=data;$('#updateDock').innerHTML=updateDock(data);if(s.view==='settings')render({retainScroll:true});}).catch(err=>console.warn('Update status unavailable',err));
+ native.onMyCloud(state=>{s.myCloud=state;if(s.view==='game'&&$('#modal').classList.contains('hidden'))render({retainScroll:true});});
+ native.myCloud().then(state=>{s.myCloud=state;}).catch(()=>{});
  native.onLibraryChanged(()=>refreshLibrary({background:true}).catch(err=>toast(err.message,'error')));
  native.onGameSession(data=>{s.runningGames=s.runningGames.filter(id=>id!==data.id);if(['starting','playing'].includes(data.status))s.runningGames.push(data.id);s.running=s.runningGames[0]||null;if(['game','library','catalog'].includes(s.view))render({retainScroll:true});});
  native.onGameTrouble(message=>toast(message,'error'));

@@ -64,5 +64,15 @@ contextBridge.exposeInMainWorld('revive', Object.freeze({
   settings: () => invoke('settings:get'),
   saveSettings: settings => invoke('settings:save', settings),
   aiDiagnose: id => invoke('ai:diagnose', id),
+  myCloud: () => invoke('mine:status'),
+  refreshMyCloud: () => invoke('mine:refresh'),
+  lookAtUpload: id => invoke('mine:look', id),
+  chooseGameFolder: id => invoke('mine:folder', id),
+  uploadGame: id => invoke('mine:upload', id),
+  getGameBack: id => invoke('mine:get', id),
+  pauseMove: id => invoke('mine:pause', id),
+  freeSpace: id => invoke('mine:free', id),
+  removeFromCloud: id => invoke('mine:remove', id),
+  onMyCloud: fn => ipcRenderer.on('mine:changed', (_event, state) => fn(state)),
   onLibraryChanged: fn => { ipcRenderer.on('library:changed', fn); }
 }));

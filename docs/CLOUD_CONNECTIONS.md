@@ -4,8 +4,9 @@ REVIVE's website and `/api` run together as one Cloudflare Worker on Akroven, at
 
 - **Akroven project settings:** type *Full-stack app*, root `cloud`, build script `build`, output `dist`.
 - **Settings to add (all server-only):** `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `OPENAI_API_KEY`, and `REVIVE_OWNER_TOKEN` for source review.
+- **Private games:** `PRIVATE_CLOUD_ACCOUNTS` lists the emails or account ids that may keep their own games in the cloud, with commas between them. Nobody else can. `PRIVATE_CLOUD_GB` is the space limit (100 if left out).
 - **R2 key:** read and write on REVIVE's own bucket only.
-- **Online status and AI limits** are tiny files in that bucket under `presence/` and `usage/`. Each player reuses one file, and a player counts as offline after 110 seconds.
+- **Online status and AI limits** are tiny files in that bucket under `presence/` and `usage/`. Private games are under `private/<account>/<game>/`. Each player reuses one file, and a player counts as offline after 110 seconds.
 - **Check:** `/api/health` should show `r2`, `presence`, `supabase` and `ai` as `true`.
 - **Test:** `npm test` in `cloud/` runs the built Worker in Cloudflare's runtime with stand-in services.
 

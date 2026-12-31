@@ -188,7 +188,7 @@ test('saves stay beside their game, newest first, and five are kept',async()=>{
 });
 test('the space limit holds, and made-up names never leave the folder',async()=>{
  assert.equal((await mine('room',{id:gid,size:1001})).status,413);assert.equal((await mine('room',{id:gid,size:900})).status,200);
- assert.equal((await mine('upload',{id:gid,part:hashes('x'.repeat(990))})).status,413);
+ const big=hashes('x'.repeat(990));land(big,'x'.repeat(990));assert.equal((await mine('finish',{id:gid,game:{title:'Big',index:big,parts:[big]}})).status,413);bucket.delete(`private/${me}/${gid}/parts/${big.sha256}-990`);
  for(const id of ['../../packages','',null,`${gid}/../x`,{}])for(const action of ['have','room','upload','finish','download','part','save','remove'])assert.equal((await mine(action,{id,size:1,part:hashes('a'),game:{title:'x',index:hashes('a'),parts:[hashes('a')]}})).status,400,`${action} ${id}`);
  for(const part of [null,{...hashes('a'),sha256:'../x'},{...hashes('a'),size:-1},{...hashes('a'),size:1e12},{...hashes('a'),md5:'x'}])assert.equal((await mine('upload',{id:gid,part})).status,400);
 });

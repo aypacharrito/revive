@@ -56,7 +56,6 @@ export function createMyGames({store,sign,limit,s3}){
   },
   async upload(user,{id,part}){
    const clean=cleanPart(part),folder=folderOf(user,id);
-   if(await usage()+clean.size>limit)throw fail(413,'Your cloud is full. Remove a game from it first.');
    const url=await sign(store.client,new PutObjectCommand({Bucket:store.Bucket,Key:partKey(folder,clean),ContentLength:clean.size,ContentMD5:Buffer.from(clean.md5,'hex').toString('base64')}),{expiresIn:LINK_SECONDS,unhoistableHeaders:new Set(['content-md5']),signableHeaders:new Set(['host','content-length','content-md5'])});
    return {url};
   },
@@ -65,6 +64,8 @@ export function createMyGames({store,sign,limit,s3}){
    if(!title||!Array.isArray(game.parts)||!game.parts.length||game.parts.length>MAX_PARTS)throw fail(400,'Invalid game');
    const index=cleanPart(game.index),parts=game.parts.map(cleanPart);
    const missing=inPlace(await listAll(store,`${folder}parts/`),folder,[index,...parts]);
+   // Two PCs can upload at once, so the space is counted again before the game is kept.
+   if(await usage()>limit)throw fail(413,'Your cloud is full. Remove a game from it first.');
    if(missing.length)throw Object.assign(fail(409,'Some of this game did not arrive. Upload it again to finish.'),{missing:missing.length});
    const saved={id:id.toLowerCase(),title,kind:game.kind==='emulated'?'emulated':'pc',platform:text(game.platform,20),compatibilityId:text(game.compatibilityId,60),entry:text(game.entry,800),files:Number(game.files)||0,size:sum(parts),index,parts,updatedAt:new Date().toISOString()};
    await writeJson(store,`${folder}game.json`,saved);
