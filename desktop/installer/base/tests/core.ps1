@@ -80,8 +80,8 @@ Remove-Item $broken
 
 Part 'Something holds the app folder'
 if ((Version) -ne $newV) { [void](Quiet $New); Stop-App }
-$hold = Start-Process cmd '/k' -WorkingDirectory $App -PassThru -WindowStyle Hidden; $code = Quiet $Newer; 
-Check 'updates anyway' ((Version) -eq $newerV -and $code -eq 0) "$(Version), exit $code"; Stop-Process $hold -Force; Stop-App
+$hold = Start-Process cmd '/k' -WorkingDirectory $App -PassThru -WindowStyle Hidden; $t = [Diagnostics.Stopwatch]::StartNew(); $code = Quiet $Newer; $ms = $t.ElapsedMilliseconds
+Check 'updates anyway' ((Version) -eq $newerV -and $code -eq 0) "$(Version), exit $code"; Check 'without a long wait' ($ms -lt 9000) "$ms ms"; Stop-Process $hold -Force; Stop-App
 $lock = [IO.File]::Open("$App\resources.pak", 'Open', 'Read', 'Read'); $before = 1; $code = Quiet $New; $lock.Close()
 Check 'a locked file: still one whole version' ((Version) -in $newV, $newerV -and (Test-Path "$App\resources.pak") -and (Test-Path "$App\resources\app.asar")) "$(Version), exit $code"
 [void](Quiet $New); Stop-App

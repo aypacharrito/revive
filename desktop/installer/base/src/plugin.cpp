@@ -74,15 +74,16 @@ static bool moveInside(const wchar_t *a, const wchar_t *b, int tries) {
     if (!ok) while (i-- > 0) { wsprintfW(from, L"%s\\%s", b, names[i]); wsprintfW(to, L"%s\\%s", a, names[i]); moveTo(from, to, 20); }
     return ok;
 }
-static bool move(const wchar_t *a, const wchar_t *b, int tries) { return moveTo(a, b, tries) || moveInside(a, b, tries); }
+// A held folder can stay held for minutes, so don't wait long for it. One that is already there can't be replaced, only filled.
+static bool move(const wchar_t *a, const wchar_t *b, int tries) { return (!(exists(b) && !RemoveDirectoryW(b)) && moveTo(a, b, 2)) || moveInside(a, b, tries); }
 
 // The new version goes in, or the old one stays. Nothing in between.
 static bool swap(const wchar_t *dir, const wchar_t *fresh, const wchar_t *old) {
     bool had = exists(dir);
     if (had && RemoveDirectoryW(dir)) had = false;                       // only an empty folder
     if (had && !move(dir, old, 12)) { if (exists(old)) removeTree(old); return false; }
-    bool ok = moveTo(fresh, dir, 40) || moveInside(fresh, dir, 40);
-    if (!ok && had) { moveTo(old, dir, 40) || moveInside(old, dir, 40); }
+    bool ok = move(fresh, dir, 40);
+    if (!ok && had) { move(old, dir, 40); }
     return ok;
 }
 static void names(const wchar_t *dir, wchar_t *fresh, wchar_t *old) { wsprintfW(fresh, L"%s.new", dir); wsprintfW(old, L"%s.old", dir); }
