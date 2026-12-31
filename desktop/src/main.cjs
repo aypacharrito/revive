@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, nativeTheme, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeTheme, safeStorage, screen, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { spawn } = require('node:child_process');
@@ -22,6 +22,7 @@ const { createMyCloud, createAsk } = require('./core/my-cloud.cjs');
 const { createCloudLibrary } = require('./core/cloud-library.cjs');
 const { readGame } = require('./core/roms.cjs');
 const dolphin = require('./core/dolphin.cjs');
+const { SMALLEST, fitPlace, readPlace, keepPlace, createCrashGuard, overall } = require('./core/window-place.cjs');
 const { createUpdateService } = require('./update-service.cjs');
 const social = require('./core/social.cjs');
 const {DEFAULT_ORIGIN,currentOrigin,fetchPublicConfig}=require('./core/public-config.cjs');
@@ -44,6 +45,7 @@ const stateEvent = (channel, payload) => { if (win && !win.isDestroyed()) win.we
 const resolveFiles = () => ({
   library: path.join(app.getPath('userData'), 'games.json'),
   settings: path.join(app.getPath('userData'), 'settings.json'),
+  window: path.join(app.getPath('userData'), 'window.json'),
   backups: path.join(app.getPath('userData'), 'backups'),
   artwork: path.join(app.getPath('userData'), 'artwork'),
   downloadHistory: path.join(app.getPath('userData'), 'downloads.json'),
@@ -439,7 +441,7 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 if (primaryInstance) app.whenReady().then(() => {
   downloads = createDownloadManager({
     file: resolveFiles().downloadHistory, folder: resolveFiles().downloads,
-    emit: payload => stateEvent('download:changed', payload),
+    emit: payload => { stateEvent('download:changed', payload); if (downloads && win && !win.isDestroyed()) win.setProgressBar(overall(downloads.list())); },
     resolveCatalog: async id => {
       const origin = catalogOrigin(settings().catalogUrl || DEFAULT_ORIGIN);
       const response = await fetch(`${origin}/api/catalog-download?id=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(15000), redirect: 'error' });
@@ -466,7 +468,19 @@ if (primaryInstance) app.whenReady().then(() => {
   register();
   const titleBar = () => nativeTheme.shouldUseDarkColors ? {color:'#0c1325',symbolColor:'#f4f6fb',height:55} : {color:'#e0e8f6',symbolColor:'#0f1930',height:55};
   nativeTheme.on('updated', () => { if (win && !win.isDestroyed() && process.platform !== 'darwin') win.setTitleBarOverlay(titleBar()); });
-  win = new BrowserWindow({ width: 1440, height: 900, minWidth: 960, minHeight: 650, backgroundColor: nativeTheme.shouldUseDarkColors ? '#111a30' : '#edf2fb', title: 'REVIVE', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: titleBar(), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const main = screen.getPrimaryDisplay(), { maximized, ...place } = fitPlace(readPlace(resolveFiles().window), [main, ...screen.getAllDisplays().filter(item => item.id !== main.id)].map(item => item.workArea));
+  win = new BrowserWindow({ ...place, minWidth: SMALLEST.width, minHeight: SMALLEST.height, backgroundColor: nativeTheme.shouldUseDarkColors ? '#111a30' : '#edf2fb', title: 'REVIVE', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: titleBar(), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  if (maximized) win.maximize();
+  keepPlace(win, resolveFiles().window);
+  const mayReopen = createCrashGuard();
+  win.webContents.on('render-process-gone', async (_event, details) => {
+    if (leaving || details.reason === 'clean-exit' || win.isDestroyed()) return;
+    if (!mayReopen()) {
+      const { response } = await dialog.showMessageBox(win, { type: 'error', message: 'REVIVE keeps closing its library.', detail: 'Your games and saves are safe.', buttons: ['Try again', 'Close REVIVE'], defaultId: 0, cancelId: 1, noLink: true });
+      if (response) { app.quit(); return; }
+    }
+    if (!win.isDestroyed()) win.webContents.reload();
+  });
   win.webContents.setWindowOpenHandler(({url})=>{
     try{const parsed=new URL(url);if(parsed.protocol==='https:'&&['www.nexusmods.com','www.xbox.com','steamdb.info','www.retroarch.com','retroarch.com','www.duckstation.org','duckstation.org','pcsx2.net','www.pcsx2.net','rpcs3.net','www.rpcs3.net','xemu.app','www.xemu.app','dolphin-emu.org','www.dolphin-emu.org','buy.stripe.com','donate.stripe.com','github.com','mgba.io'].includes(parsed.hostname))shell.openExternal(url);}catch{}
     return {action:'deny'};
