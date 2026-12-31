@@ -31,7 +31,7 @@ $p = Start-Process $New -PassThru; $net = 0; while (!$p.HasExited) { $net += @(G
 Check 'installs offline and never calls out' ((Version) -eq '1.6.90' -and $net -eq 0) "$net connections"; Remove-NetFirewallRule -DisplayName AkTest; Stop-App; Wipe
 
 Part 'A full disk'
-$vhd = Join-Path $env:TEMP 'small.vhdx'; "create vdisk file=`"$vhd`" maximum=1400 type=expandable`nselect vdisk file=`"$vhd`"`nattach vdisk`ncreate partition primary`nformat fs=ntfs quick label=SMALL`nassign letter=V" | Out-File "$env:TEMP\dp.txt" -Encoding ascii; diskpart /s "$env:TEMP\dp.txt" | Out-Null
+$vhd = Join-Path $env:TEMP 'small.vhdx'; "create vdisk file=`"$vhd`" maximum=2000 type=expandable`nselect vdisk file=`"$vhd`"`nattach vdisk`ncreate partition primary`nformat fs=ntfs quick label=SMALL`nassign letter=V" | Out-File "$env:TEMP\dp.txt" -Encoding ascii; diskpart /s "$env:TEMP\dp.txt" | Out-Null
 $App = 'V:\Apps\revive-desktop'; $Exe = "$App\REVIVE.exe"; [void](Quiet $Old "/D=$App"); Stop-App; Check 'old version on the small disk' (Test-Path $Exe) (Version)
 $before = Print $App; $free = (Get-PSDrive V).Free; $fill = [IO.File]::Create('V:\fill.bin'); $fill.SetLength($free - 200MB); $fill.Close()
 $p = Start-Process $New -PassThru; Check 'it says how much room is needed' (See 'Not enough space' 20) (Words); Shot-Window 'full-disk'

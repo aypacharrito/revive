@@ -32,6 +32,8 @@ jobs:
         working-directory: desktop
       - run: node installer/base/make-brand.mjs installer/revive --check
         working-directory: desktop
+      - run: node scripts/get-dolphin.mjs
+        working-directory: desktop
       - name: Build two versions to update between, and fetch the newest release before this installer
         working-directory: desktop
         shell: bash

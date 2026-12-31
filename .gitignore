@@ -14,3 +14,5 @@ out/
 *.iso
 *.bin
 !desktop/installer/base/plugin/AppSetup.dll
+
+desktop/engines/

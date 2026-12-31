@@ -11,6 +11,15 @@ REVIVE uses the package `@thenick775/mgba-wasm` 2.7.1 as it was published, witho
 
 It contains inih (BSD 3-clause, below), SDL 2 (zlib licence, Copyright 1997 to 2026 Sam Lantinga), zlib (Copyright 1995 to 2026 Jean-loup Gailly and Mark Adler), libpng (Copyright 1995 to 2026 The PNG Reference Library Authors), Emscripten (MIT, Copyright 2010 to 2026 Emscripten authors), and the LZMA SDK, MurmurHash3 and SQLite, which are public domain.
 
+## Dolphin
+
+Plays GameCube and Wii games. Copyright 2003 to 2026 Dolphin Emulator Project.
+REVIVE includes the official Windows program, version 2606a, without changes. It is a separate program that REVIVE starts.
+
+- Licence: GNU General Public License, version 2 or later. The text is in Dolphin's own folder and at https://github.com/dolphin-emu/dolphin/blob/2606a/COPYING
+- Source code of exactly this version: https://github.com/dolphin-emu/dolphin/tree/2606a
+- The original project: https://dolphin-emu.org
+
 ## Free games
 
 Each game keeps its own licence in `free-games/<game>/LICENSE.txt`. Makers and sources are listed in `free-games/games.json` and shown on the Free games page.
