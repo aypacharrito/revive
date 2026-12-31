@@ -34,5 +34,5 @@ test('a GameCube game opens from the library, plays, and Esc comes back',{skip:p
     const [game]=JSON.parse(fs.readFileSync(path.join(home,'games.json'),'utf8')).games||JSON.parse(fs.readFileSync(path.join(home,'games.json'),'utf8'));
     assert.ok(changed(menu,down)>0,'Down on the D-pad did nothing');assert.ok(changed(down,inside)>0.02,'the A button did nothing');
     assert.ok(game.lastPlayedAt);assert.ok(fs.existsSync(game.saveDir));
-  }finally{shell('Get-Process Dolphin -ErrorAction SilentlyContinue | Stop-Process -Force');await app.close().catch(()=>{});}
+  }finally{shell('Get-Process Dolphin -ErrorAction SilentlyContinue | Stop-Process -Force;exit 0');await app.close().catch(()=>{});}
 });
