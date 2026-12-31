@@ -13,3 +13,4 @@ out/
 *.dat
 *.iso
 *.bin
+!desktop/installer/base/plugin/AppSetup.dll

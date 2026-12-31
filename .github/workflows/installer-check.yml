@@ -1,0 +1,73 @@
+name: Installer check
+# Installs, updates, breaks and removes the real installer on Windows. Runs only when the installer changes.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: ['desktop/installer/**', '.github/workflows/installer-check.yml']
+permissions:
+  contents: read
+jobs:
+  compile:
+    # The committed AppSetup.dll must be exactly what the source makes.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-i686 g++-mingw-w64-i686
+      - run: |
+          sha256sum desktop/installer/base/plugin/AppSetup.dll > /tmp/before
+          desktop/installer/base/src/build.sh && sha256sum -c /tmp/before
+          mkdir screens && desktop/installer/base/tests/build-screens.sh "$PWD/screens/screens.exe"
+      - uses: actions/upload-artifact@v4
+        with: { name: screens, path: screens, retention-days: 3 }
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm ci --no-audit --no-fund
+        working-directory: desktop
+      - run: node installer/base/make-brand.mjs installer/revive --check
+        working-directory: desktop
+      - name: Build two versions to update between, and fetch the newest release before this installer
+        working-directory: desktop
+        shell: bash
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false', GH_TOKEN: '${{ github.token }}' }
+        run: |
+          npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=1.6.90 -c.directories.output=out/new
+          npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=1.6.91 -c.directories.output=out/newer
+          mkdir -p out/old && gh release download v1.6.0 -R aypacharrito/revive -p 'REVIVE-Setup-*.exe' -D out/old
+          rm -rf out/*/win-unpacked; ls -l out/*
+      - uses: actions/upload-artifact@v4
+        with: { name: installers, path: desktop/out, retention-days: 3, compression-level: 0 }
+  check:
+    needs: [build, compile]
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { part: [core, people, updater, speed] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: installers, path: out }
+      - uses: actions/download-artifact@v4
+        with: { name: screens, path: screens }
+      - name: ${{ matrix.part }}
+        shell: powershell
+        env: { SHOTS: '${{ runner.temp }}\shots' }
+        run: |
+          $t = 'desktop\installer\base\tests'; $old = (Resolve-Path out\old\*.exe).Path; $new = (Resolve-Path out\new\*.exe).Path; $newer = (Resolve-Path out\newer\*.exe).Path
+          switch ('${{ matrix.part }}') {
+            core { & "$t\core.ps1" $old $new $newer }
+            people { & "$t\people.ps1" $old $new $newer (Resolve-Path screens\screens.exe).Path (Resolve-Path desktop\installer\revive).Path }
+            updater { & "$t\updater.ps1" $old $newer (Resolve-Path out\newer).Path $new }
+            speed { & "$t\speed.ps1" $old $new }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'pictures-${{ matrix.part }}', path: '${{ runner.temp }}\shots', retention-days: 14, if-no-files-found: ignore }

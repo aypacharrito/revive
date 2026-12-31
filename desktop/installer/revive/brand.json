@@ -1,0 +1,17 @@
+{
+  "name": "Revive",
+  "dark":  { "page": "#111a30", "raised": "#273659", "hover": "#334570", "text": "#f4f6fb", "second": "#b4bfd6", "accent": "#684eae", "accentHover": "#5a4299", "onAccent": "#ffffff" },
+  "light": { "page": "#edf2fb", "raised": "#d5dff1", "hover": "#c6d4ec", "text": "#0f1930", "second": "#48556f", "accent": "#684eae", "accentHover": "#5a4299", "onAccent": "#ffffff" },
+  "logo": {
+    "box": 100,
+    "fill": "sweep",
+    "shapes": [
+      { "dark": "#f4f6fb", "light": "#111a30", "progress": true, "path": "M40 94.90A46 46 0 1 1 92.34 67.98L67 57 84.18 80.79A46 46 0 0 1 70.60 91.13L51 64H40z" },
+      { "dark": "#e8743f", "light": "#d9602b", "path": "M40 24v29l28-14.5z" }
+    ]
+  },
+  "words": {
+    "en": { "keep": "Your games and saves stay as they are.", "keepRemove": "Your games and saves stay on this PC.", "save": "Save your game first. Revive closes, updates and opens again." },
+    "es": { "keep": "Tus juegos y partidas se quedan como están.", "keepRemove": "Tus juegos y partidas se quedan en esta PC.", "save": "Guarda tu partida primero. Revive se cierra, se actualiza y se vuelve a abrir." }
+  }
+}

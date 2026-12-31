@@ -1,0 +1,13 @@
+name=Revive
+box=100
+fill=sweep
+dark=111a30 273659 334570 f4f6fb b4bfd6 684eae 5a4299 ffffff
+light=edf2fb d5dff1 c6d4ec 0f1930 48556f 684eae 5a4299 ffffff
+shape=f4f6fb 111a30 1 M40 94.9C21.092 90.689 6.848 75.083 4.376 55.87C1.904 36.657 11.733 17.954 28.96 9.093C46.187 0.233 67.118 3.115 81.31 16.3C95.502 29.486 99.912 50.149 92.34 67.98L67 57L84.18 80.79C80.338 85.054 75.732 88.561 70.6 91.13L51 64L40 64Z
+shape=e8743f d9602b 0 M40 24L40 53L68 38.5Z
+en.keep=Your games and saves stay as they are.
+en.keepRemove=Your games and saves stay on this PC.
+en.save=Save your game first. Revive closes, updates and opens again.
+es.keep=Tus juegos y partidas se quedan como están.
+es.keepRemove=Tus juegos y partidas se quedan en esta PC.
+es.save=Guarda tu partida primero. Revive se cierra, se actualiza y se vuelve a abrir.
