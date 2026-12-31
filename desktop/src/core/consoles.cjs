@@ -1,5 +1,5 @@
 'use strict';
-/** Game Boy, Game Boy Color, Game Boy Advance and NES play inside REVIVE. Other consoles use an emulator installed on this PC. REVIVE never ships console files. */
+/** Game Boy, Game Boy Color, Game Boy Advance and NES play inside REVIVE. GameCube, Wii and PSP games play with emulators that come with it. Other consoles use an emulator installed on this PC. REVIVE never ships console files. */
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -12,7 +12,8 @@ const ENGINES = Object.freeze({
   pcsx2:{label:'PCSX2',url:'https://pcsx2.net/',description:'PS2 emulator; provide legitimately obtained BIOS separately.'},
   rpcs3:{label:'RPCS3',url:'https://rpcs3.net/',description:'PS3 emulator; import a compatible EBOOT.BIN from your own game. Compatibility varies.'},
   xemu:{label:'xemu',url:'https://xemu.app/',description:'Original Xbox; independently configure legally obtained system files.'},
-  dolphin:{label:'Dolphin',url:'https://dolphin-emu.org/',description:'GameCube / Wii emulator.'}
+  dolphin:{label:'Dolphin',url:'https://dolphin-emu.org/',description:'GameCube / Wii emulator.'},
+  ppsspp:{label:'PPSSPP',url:'https://www.ppsspp.org/',description:'PSP emulator.'}
 });
 const SYSTEMS = Object.freeze({
   gb:{label:'Game Boy',engine:'builtin',ext:['gb','zip']},
@@ -27,7 +28,8 @@ const SYSTEMS = Object.freeze({
   ps3:{label:'PlayStation 3',engine:'rpcs3',ext:['bin'],basename:'EBOOT.BIN'},
   xbox:{label:'Original Xbox',engine:'xemu',ext:['iso']},
   gamecube:{label:'GameCube',engine:'dolphin',ext:['iso','rvz','gcm','gcz','wia']},
-  wii:{label:'Nintendo Wii',engine:'dolphin',ext:['iso','rvz','wbfs','wia']}
+  wii:{label:'Nintendo Wii',engine:'dolphin',ext:['iso','rvz','wbfs','wia']},
+  psp:{label:'PSP',engine:'ppsspp',ext:['iso','cso','pbp','chd']}
 });
 function assertPlatform(platform){if(!Object.hasOwn(SYSTEMS,platform))throw Error('Unsupported console system.');return SYSTEMS[platform];}
 function validateContent(file,platform){
@@ -43,8 +45,8 @@ function validateContent(file,platform){
 function platformOf(file){
   const ext=path.extname(file).slice(1).toLowerCase();
   if(ext==='zip')return readGame(file).kind;
-  // GameCube and Wii discs say what they are inside the file.
-  if(DISC_ENDINGS.has(ext)){const disc=discKind(file);if(disc)return disc;}
+  // GameCube, Wii and PSP games say what they are inside the file.
+  if(DISC_ENDINGS.has(ext)){const disc=discKind(file);if(disc)return disc;if(ext==='cso'&&fs.existsSync(file))return 'ps2';}
   const hits=Object.entries(SYSTEMS).filter(([,system])=>system.ext.includes(ext)&&!system.basename);
   if(SYSTEMS.ps3.ext.includes(ext))return null;
   return hits.length===1?hits[0][0]:null;
@@ -56,6 +58,7 @@ function importConsoleGame(file,platform,games){
   else if(typeof file==='string'&&DISC_ENDINGS.has(path.extname(file).slice(1).toLowerCase())){
     const disc=discKind(file);if(disc)platform=disc;
     else if(SYSTEMS[platform]?.engine==='dolphin'&&fs.existsSync(file))throw Error('This file is damaged or is not a GameCube or Wii game.');
+    else if(SYSTEMS[platform]?.engine==='ppsspp'&&fs.existsSync(file))throw Error('This file is damaged or is not a PSP game.');
   }
   const real=validateContent(file,platform);
   // The file itself says which console it is for, whatever its name or the button pressed.
@@ -90,6 +93,7 @@ function buildLaunch(game,config,exists=fs.existsSync){
     case 'rpcs3':args=['--no-gui',game.exe];break;
     case 'xemu':args=['-full-screen','-dvd_path',game.exe];break;
     case 'dolphin':args=['--batch','--exec',game.exe];break;
+    case 'ppsspp':args=['--fullscreen','--escape-exit',game.exe];break;
     default:throw Error('Emulator engine not supported.');
   }
   return {command,args,cwd:path.dirname(command),engine:system.engine};
@@ -98,5 +102,4 @@ function buildLaunch(game,config,exists=fs.existsSync){
 function status(config,exists=fs.existsSync,bundled=[]){
   return Object.entries(ENGINES).map(([id,engine])=>({id,...engine,...(bundled.includes(id)?{bundled:true}:{}),configured:!!engine.builtin||bundled.includes(id)||!!(config.emulatorPaths?.[id]&&exists(config.emulatorPaths[id])),path:config.emulatorPaths?.[id]||'',systems:Object.entries(SYSTEMS).filter(([,x])=>x.engine===id).map(([key,x])=>({id:key,label:x.label,coreConfigured:id==='retroarch'?!!(config.retroCores?.[key]&&exists(config.retroCores[key])):true}))}));
 }
-function gpuGuidance(gpu){const vendor=Number(gpu?.vendorId??0);const name=vendor===0x10de?'NVIDIA':vendor===0x1002?'AMD Radeon':vendor===0x8086?'Intel':'Unknown';return {vendor:name,renderer:'Automatic (recommended)',note:'Select Vulkan in the emulator only after confirming compatibility. This launcher does not override emulator graphics settings; performance is limited by CPU, GPU, drivers, and each game.'};}
-module.exports={ENGINES,SYSTEMS,platformOf,CONSOLE_ENDINGS,assertPlatform,validateContent,importConsoleGame,buildLaunch,status,gpuGuidance};
+module.exports={ENGINES,SYSTEMS,platformOf,CONSOLE_ENDINGS,assertPlatform,validateContent,importConsoleGame,buildLaunch,status};

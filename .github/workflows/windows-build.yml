@@ -60,7 +60,7 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
         working-directory: desktop
-      - run: node scripts/get-dolphin.mjs
+      - run: node scripts/get-emulators.mjs
         working-directory: desktop
       - name: Get the test disc
         shell: bash
@@ -68,7 +68,7 @@ jobs:
           curl -fsSL --retry 5 -o "$RUNNER_TEMP/disc.zip" "https://sourceforge.net/projects/testsuite240p/files/OldFiles/Gamecube/GameCube-240pSuite-1.7.zip/download"
           echo "ebe50b0afd36ee8ae499e751647c1eada4c5eb469d5340b1be109f68d151b781  $RUNNER_TEMP/disc.zip" | sha256sum -c -
           7z x -y -o"$RUNNER_TEMP/disc" "$RUNNER_TEMP/disc.zip"
-      - run: node --test --test-force-exit tests/e2e/dolphin.e2e.cjs
+      - run: node --test --test-force-exit --test-concurrency=1 tests/e2e/dolphin.e2e.cjs tests/e2e/psp.e2e.cjs
         working-directory: desktop
         env:
           REVIVE_DISC: ${{ runner.temp }}\disc\GameCube-240pSuite-1.7.iso

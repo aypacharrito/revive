@@ -27,6 +27,15 @@ REVIVE includes the official Windows program, version 2606a, without changes. It
 - Source code of exactly this version: https://github.com/dolphin-emu/dolphin/tree/2606a
 - The original project: https://dolphin-emu.org
 
+## PPSSPP
+
+Plays PSP games. Copyright 2012 to 2026 PPSSPP Project, started by Henrik Rydgård.
+REVIVE includes the official Windows program, version 2.0.2, without changes. It is a separate program that REVIVE starts.
+
+- Licence: GNU General Public License, version 2 or later: https://github.com/hrydgard/ppsspp/blob/v2.0.2/LICENSE.TXT
+- Source code of exactly this version: https://github.com/hrydgard/ppsspp/tree/v2.0.2
+- The original project: https://www.ppsspp.org
+
 ## Free games
 
 Each game keeps its own licence in `free-games/<game>/LICENSE.txt`. Makers and sources are listed in `free-games/games.json` and shown on the Free games page.
