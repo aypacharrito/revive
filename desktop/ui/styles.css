@@ -70,7 +70,7 @@ progress::-webkit-progress-bar{background:var(--raised)}progress::-webkit-progre
 .select{position:relative;display:flex;align-items:center;border-radius:8px;background:var(--card)}.select select{appearance:none;height:36px;padding:0 34px 0 12px;border-radius:8px}.select svg{position:absolute;right:10px;pointer-events:none;color:var(--mark)}.select option{background:var(--card)}
 .game-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:24px 16px}
 .game-card{display:block;text-align:left;border-radius:12px;content-visibility:auto;contain-intrinsic-size:auto 200px auto 330px;overflow-clip-margin:8px}.game-name{display:block;font-weight:600;margin-top:10px;overflow-wrap:anywhere}.game-meta{display:block;font-size:13px;color:var(--second)}.fav{display:inline-block;vertical-align:-1px;margin-right:4px}.fav svg{fill:currentColor}
-.get-card>*+*{margin-top:8px}
+.get-card>*+*{margin-top:8px}.wide{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}.wide .art-card{aspect-ratio:10/9}.credit{font-size:13px}.credit .link{font-size:13px;min-height:0}
 .empty-state{text-align:center;padding:64px 24px}.empty-icon{display:inline-block;color:var(--second)}.empty-state h2{font-size:20px;margin-top:12px}.empty-state p{margin-top:8px}.empty-state .actions{justify-content:center;margin-top:20px}
 .choices{display:flex;flex-wrap:wrap;gap:8px}.choice{min-height:36px;padding:0 14px;border-radius:8px;color:var(--second);background:var(--card)}.choice[aria-pressed=true]{background:var(--picked);color:var(--text);font-weight:600}
 .field{display:block}.field-label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}.field small{display:block;margin-top:6px}

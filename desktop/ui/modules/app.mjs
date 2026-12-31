@@ -15,14 +15,14 @@ import {settingsView} from '../views/settings.mjs';
 const native=window.revive||null;
 const $=selector=>document.querySelector(selector);
 const previewGames=[{id:'demo-blur',title:'Blur',exe:'C:\\Games\\Blur\\Blur.exe',root:'C:\\Games\\Blur',minutes:169,saveDir:null,favorite:true,lastPlayedAt:'2026-10-08T17:30:00',addedAt:'2026-10-06T12:00:00'},{id:'demo-sunset',title:'Sunset Overdrive',exe:'C:\\Games\\Sunset Overdrive\\Sunset.exe',root:'C:\\Games\\Sunset Overdrive',minutes:62,saveDir:null,addedAt:'2026-10-07T12:00:00'},{id:'demo-arcade',title:'Midnight Rally',exe:'C:\\Games\\NextGame\\Game.exe',root:'C:\\Games\\NextGame',minutes:0,saveDir:null,addedAt:'2026-10-08T12:00:00'},{id:'demo-5',title:'Harbor Lights',exe:'C:\\Games\\Harbor Lights\\Game.exe',root:'C:\\Games\\Harbor Lights',minutes:410,saveDir:null,addedAt:'2026-10-05T12:00:00'},{id:'demo-4',title:'Star Courier',exe:'C:\\Games\\Star Courier\\Game.exe',root:'C:\\Games\\Star Courier',minutes:38,saveDir:null,kind:'emulated',platform:'PlayStation 2',addedAt:'2026-10-04T12:00:00'},{id:'demo-3',title:'Pixel Kart',exe:'C:\\Games\\Pixel Kart\\Game.exe',root:'C:\\Games\\Pixel Kart',minutes:95,saveDir:null,kind:'emulated',platform:'Game Boy Advance',addedAt:'2026-10-03T12:00:00'},{id:'demo-2',title:'Iron Valley',exe:'C:\\Games\\Iron Valley\\Game.exe',root:'C:\\Games\\Iron Valley',minutes:0,saveDir:null,addedAt:'2026-10-02T12:00:00'}];
-const s={native:!!native,version:'1.4.1',games:[],view:'library',selected:null,search:'',filter:'all',sort:'added',platform:'all',artwork:{},wholeArt:{},downloads:{},snapshots:[],report:null,advice:'',review:null,sourcePreview:null,networkReport:null,cloudConfig:{},running:null,runningGames:[],work:false,emulators:null,gpu:null,update:{phase:'development',version:'1.4.1',enabled:false},social:null,socialFriend:null,socialMessages:[],socialPresence:{},presenceCheckedAt:0,connectionStatus:null,catalog:[],catalogError:''};
+const s={native:!!native,version:'1.5.0',games:[],view:'library',selected:null,search:'',filter:'all',sort:'added',platform:'all',artwork:{},wholeArt:{},downloads:{},snapshots:[],report:null,advice:'',review:null,sourcePreview:null,networkReport:null,cloudConfig:{},running:null,runningGames:[],work:false,emulators:null,gpu:null,update:{phase:'development',version:'1.5.0',enabled:false},social:null,socialFriend:null,socialMessages:[],socialPresence:{},presenceCheckedAt:0,connectionStatus:null,catalog:[],catalogError:'',freeGames:[]};
 try{const saved=JSON.parse(localStorage.getItem('revive.library.preferences')||'{}');if(['added','az','recent','playtime'].includes(saved.sort))s.sort=saved.sort;if(['all','pc','console'].includes(saved.platform))s.platform=saved.platform;}catch{}
 function saveLibraryPreferences(){try{localStorage.setItem('revive.library.preferences',JSON.stringify({sort:s.sort,platform:s.platform}));}catch{}}
 const pages={library:libraryView,game:gameView,consoles:consolesView,friends:friendsView,catalog:catalogView,support:supportView,multiplayer:multiplayerView,downloads:downloadsView,saves:savesView,diagnostics:diagnosticsView,settings:settingsView};
 function toast(message,kind='success'){
  const holder=$('#toast-stack'),element=document.createElement('div');element.className=`toast-item ${kind}`;element.setAttribute('role','status');const copy=document.createElement('span');copy.textContent=message;element.append(copy);holder.append(element);requestAnimationFrame(()=>element.classList.add('visible'));setTimeout(()=>{element.classList.remove('visible');setTimeout(()=>element.remove(),280)},4800);
 }
-async function call(method,...args){if(!native||typeof native[method]!=='function')throw Error('This works in the REVIVE app for Windows.');return native[method](...args);}
+async function call(method,...args){if(!native||typeof native[method]!=='function')throw Error('This works in the REVIVE app for Windows.');try{return await native[method](...args);}catch(error){throw Error(String(error?.message||error).replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/,''));}}
 function selectGame(){return s.games.find(g=>g.id===s.selected)||null;}
 // Square and wide box art is shown whole instead of being cut to a tall cover.
 async function readShape(id){const picture=new Image();picture.src=s.artwork[id];await picture.decode();s.wholeArt[id]=picture.naturalWidth/picture.naturalHeight>.82;}
@@ -40,7 +40,7 @@ async function setView(view,{retainScroll=false}={}){
  s.view=view;
  if(view==='downloads'&&native){const list=await call('listDownloads');s.downloads=Object.fromEntries(list.map(job=>[job.id,job]));}
  if(view==='settings'){s.cloudConfig=native?await call('settings'):{};s.connectionStatus=native?await call('connectionStatus'):null;}
- if(view==='catalog'&&native){try{s.catalog=await call('catalogList');s.catalogError='';}catch(error){s.catalogError=error.message;s.catalog=[];}}
+ if(view==='catalog'&&native){s.freeGames=await call('freeGames');if(s.view==='catalog')render({retainScroll});try{s.catalog=await call('catalogList');s.catalogError='';}catch(error){s.catalogError=error.message;s.catalog=[];}}
  if(view==='consoles'&&native){[s.emulators,s.gpu]=await Promise.all([call('emulatorStatus'),call('gpuStatus')]);}
  if(view==='saves')await refreshBackups();
  if(view==='friends' && native) await refreshFriends({repaint:false});
@@ -75,6 +75,7 @@ async function performAction(e){
    case 'cloud-health':s.connectionStatus=await call('connectionStatus');render({retainScroll:true});toast('Connections checked.');return;
    case 'catalog-refresh': await setView('catalog',{retainScroll:true});toast('Catalog is up to date.');return;
    case 'catalog-download':{const job=await call('catalogDownload',target.dataset.id);s.downloads[job.id]={...job,...s.downloads[job.id]};await setView('downloads');toast('Download started.');return;}
+   case 'free-add':{const game=await call('addFreeGame',target.dataset.id);s.freeGames=await call('freeGames');s.selected=game.id;await refreshLibrary({background:true});render({retainScroll:true});toast(`${game.title} is in your library.`);return;}
    case 'support-open': await call('openSupport');return;
    case 'update-check':s.update=await call('checkUpdates');render({retainScroll:true});return;
    case 'update-restart':await call('installUpdate');return;
@@ -104,7 +105,7 @@ async function performAction(e){
     showModal(`<div class="modal-head"><h2>Choose a game</h2></div><div class="candidate-list">${list.length?list.map((x,i)=>`<div class="candidate"><div><strong>${esc(x.name)}</strong><p>${esc(x.exe)}</p></div><button class="btn primary" data-action="import-candidate" data-index="${i}">Add</button></div>`).join(''):'<p>No games found in that folder.</p>'}</div><div class="modal-footer"><button class="btn" data-action="close-modal">Close</button></div>`);return;
    }
    case 'import-candidate':{const candidate=s.candidates?.[Number(target.dataset.index)];if(!candidate)return;const game=await call('importCandidate',candidate.exe);closeModal();s.selected=game.id;await refreshLibrary();await setView('game');toast(`${game.title} added.`);return;}
-   case 'play':case 'play-recent':await call('launchGame',action==='play-recent'?target.dataset.id:id);toast('Starting…');await refreshLibrary();return;
+   case 'play':case 'play-recent':await call('launchGame',action==='play-recent'?target.dataset.id:id);await refreshLibrary({background:true});return;
    case 'favorite':await call('toggleFavorite',id);await refreshLibrary();render({retainScroll:true});return;
    case 'artwork':{const updated=await call('selectArtwork',id);if(updated){s.artwork[id]=await call('artworkData',id);await readShape(id);await refreshLibrary();render({retainScroll:true});toast('Cover saved.');}return;}
    case 'reveal':await call('reveal',id);return;
@@ -160,7 +161,8 @@ if(native){
  native.onUpdateState(data=>{const old=s.update?.phase;s.update=data;$('#updateDock').innerHTML=updateDock(data);if(s.view==='settings')render({retainScroll:true});if(data.phase==='ready'&&old!=='ready')toast('Update ready. It installs when you close REVIVE.');});
  native.updateStatus().then(data=>{s.update=data;$('#updateDock').innerHTML=updateDock(data);if(s.view==='settings')render({retainScroll:true});}).catch(err=>console.warn('Update status unavailable',err));
  native.onLibraryChanged(()=>refreshLibrary({background:true}).catch(err=>toast(err.message,'error')));
- native.onGameSession(data=>{s.runningGames=s.runningGames.filter(id=>id!==data.id);if(['starting','playing'].includes(data.status))s.runningGames.push(data.id);s.running=s.runningGames[0]||null;const label=data.status==='playing'?'Game launched':data.status==='stopped'?'Game session ended':null;if(label)toast(label);if(['game','library'].includes(s.view))render({retainScroll:true});});
+ native.onGameSession(data=>{s.runningGames=s.runningGames.filter(id=>id!==data.id);if(['starting','playing'].includes(data.status))s.runningGames.push(data.id);s.running=s.runningGames[0]||null;if(['game','library','catalog'].includes(s.view))render({retainScroll:true});});
+ native.onGameTrouble(message=>toast(message,'error'));
  native.onDownloadChanged(data=>{s.downloads[data.id]={...(s.downloads[data.id]||{}),...data};$('#downloadCount').textContent=Object.values(s.downloads).filter(j=>['queued','downloading'].includes(j.status)).length||'';if(s.view==='downloads'&&!document.activeElement?.closest('#downloadForm'))render({retainScroll:true});if(data.status==='complete')toast(`${data.name} downloaded.`);if(data.status==='error')toast(`${data.name}: ${data.error}`,'error');});
 }
 replaceIcons();
