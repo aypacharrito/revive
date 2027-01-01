@@ -12,6 +12,7 @@ Status definitions: **automated** = command-line tests passing in the current co
 | Side nav, transitions, search | No errors; keyboard reachable | Windows manual pending |
 | Custom cover import | Accept PNG/JPEG/WebP with signature check | Code implemented; manual pending |
 | Save snapshot and restore | Nested save files restored; path traversal rejected | Automated |
+| Google Drive cloud | Own files only, size and checksum of every part, saves from two PCs | Pretend Drive automated; real Drive pending |
 | Cloud upload/restore | HTTPS WebDAV, snapshot before overwrite | Loopback test automated; real provider pending |
 | Verified download | Enforced hash, cleanup mismatch, safe filename | Automated |
 | Cancellation | Ends active transfer and cleans temp file | Manual pending |

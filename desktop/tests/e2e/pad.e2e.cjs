@@ -36,7 +36,8 @@ test('only a controller: from the opening to a running game and back',async()=>{
 test('only a controller: pages, search by typing, a game, Properties, a form that keeps its words, and back',async()=>{
   const home=profile();fill(home,40);const {app,library}=await launch(home);const wrong=[];library.on('pageerror',error=>wrong.push(error.message));const page=()=>library.getAttribute('.topbar [aria-current]','data-view');
   try{
-    await plug(library);await wait(150);const seen=[];for(let i=0;i<4;i++){await press(library,RB);await wait(80);seen.push(await page());}assert.deepEqual(seen,['friends','profile','store','library']);await press(library,LB);await wait(80);assert.equal(await page(),'store');await press(library,RB);await wait(80);
+    await plug(library);await wait(150);// A busy computer may take a moment to show the next page, but it must be the right one.
+    const lands=async view=>{const end=Date.now()+4000;while(await page()!==view&&Date.now()<end)await wait(30);assert.equal(await page(),view);};for(const view of ['friends','profile','store','library']){await press(library,RB);await lands(view);}await press(library,LB);await wait(80);assert.equal(await page(),'store');await press(library,RB);await wait(80);
     // Search: Y, then the letters on the screen.
     await press(library,Y);await library.waitForSelector('#keys:not(.hidden)');const letter=async key=>{for(let i=0;i<60;i++){const [x,y]=await library.evaluate(k=>{const a=document.activeElement.getBoundingClientRect(),b=document.querySelector(`[data-key="${k}"]`).getBoundingClientRect();return [Math.abs(b.left+b.width/2-a.left-a.width/2)<30||(b.left<=a.left&&b.right>=a.right)?0:b.left-a.left,b.top-a.top];},key);if(!x&&!y)break;await press(library,y?(y>0?DOWN:UP):(x>0?RIGHT:LEFT));}assert.equal(await library.evaluate(()=>document.activeElement.dataset.key),key);await press(library,A);};
     for(const key of ['3','7'])await letter(key);assert.equal(await library.inputValue('#search'),'37');await library.screenshot({path:path.join(shots,'pad-2-keys.png')});await letter('done');assert.match(await on(library),/Adventure 37/);
@@ -47,8 +48,8 @@ test('only a controller: pages, search by typing, a game, Properties, a form tha
     // Going back to the library lands on the game that was open.
     await press(library,B);await library.waitForSelector('.game-grid');await wait(80);assert.match(await on(library),/Adventure 37/);
     // A form with words in it is not left by accident.
-    await library.click('.topbar [data-view=settings]');await library.waitForSelector('#content form');const typed=await library.evaluate(()=>{const box=[...document.querySelectorAll('#content input')].find(el=>el.type!=='password'&&el.type!=='checkbox'&&el.offsetParent);if(!box)return false;box.value='half a word';return true;});
-    if(typed){await press(library,B);await press(library,B);assert.equal(await library.evaluate(()=>[...document.querySelectorAll('#content input')].some(el=>el.value==='half a word')),true);}
+    await library.click('.topbar [data-view=settings]');await library.click('#content details summary');await library.waitForSelector('#content form');const typed=await library.evaluate(()=>{const box=[...document.querySelectorAll('#content input')].find(el=>el.type!=='password'&&el.type!=='checkbox'&&el.offsetParent);if(!box)return false;box.value='half a word';return true;});
+    assert.ok(typed,'there was no box to type in');{await press(library,B);await press(library,B);assert.equal(await library.evaluate(()=>[...document.querySelectorAll('#content input')].some(el=>el.value==='half a word')),true);}
     // The mouse takes over at once.
     await library.mouse.move(400,300);await library.mouse.move(420,320);assert.equal(await library.evaluate(()=>document.documentElement.hasAttribute('data-pad')),false);
     // Pulled out in the middle of a press: nothing breaks.

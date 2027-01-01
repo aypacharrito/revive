@@ -3,7 +3,8 @@ const {DEFAULT_ORIGIN,currentOrigin,validatePublicConfig,fetchPublicConfig}=requ
 test('clients discover the same fixed REVIVE cloud origin',()=>{
  assert.equal(DEFAULT_ORIGIN,'https://revive.akroven.app');
  const data={network:'REVIVE',version:1,social:{url:'https://project.supabase.co',anonKey:'sb_publishable_TESTKEY_LONG_ENOUGH'}};
- assert.deepEqual(validatePublicConfig(data),{socialUrl:'https://project.supabase.co',socialAnonKey:data.social.anonKey,catalogUrl:DEFAULT_ORIGIN});
+ assert.deepEqual(validatePublicConfig(data),{socialUrl:'https://project.supabase.co',socialAnonKey:data.social.anonKey,catalogUrl:DEFAULT_ORIGIN,googleClientId:null});
+ assert.equal(validatePublicConfig({...data,googleClientId:'1-a.apps.googleusercontent.com'}).googleClientId,'1-a.apps.googleusercontent.com');assert.equal(validatePublicConfig({...data,googleClientId:'https://evil.example'}).googleClientId,null);
 });
 test('config host and private keys are rejected',()=>{
  assert.throws(()=>validatePublicConfig({network:'REVIVE',version:1,social:{url:'http://localhost',anonKey:'sb_publishable_long_key_123456789'}}));

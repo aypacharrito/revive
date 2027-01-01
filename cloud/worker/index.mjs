@@ -10,13 +10,14 @@ import codeReview from '../api/code-review.js';
 import diagnose from '../api/diagnose.js';
 import donationConfig from '../api/donation-config.js';
 import friendCatalog from '../api/friend-catalog.js';
+import googleToken from '../api/google-token.js';
 import health from '../api/health.js';
 import myGames from '../api/my-games.js';
 import presence from '../api/presence.js';
 import release from '../api/release.js';
 
 export const ROUTES={artwork,'catalog-download':catalogDownload,catalog,'client-config':clientConfig,'code-review':codeReview,
- diagnose,'donation-config':donationConfig,'friend-catalog':friendCatalog,health,'my-games':myGames,presence,release};
+ diagnose,'donation-config':donationConfig,'friend-catalog':friendCatalog,'google-token':googleToken,health,'my-games':myGames,presence,release};
 const MAX_BODY=1024*1024;
 const json=(status,body,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
 

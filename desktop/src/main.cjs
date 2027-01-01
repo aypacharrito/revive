@@ -18,7 +18,9 @@ const { networkReadiness } = require('./core/network.cjs');
 const { ENGINES, SYSTEMS, CONSOLE_ENDINGS, platformOf, importConsoleGame, buildLaunch, status: emulatorStatus } = require('./core/consoles.cjs');
 const { shelf: freeShelf, addFreeGame } = require('./core/free-games.cjs');
 const { createPlayerHost, registerScheme } = require('./player.cjs');
-const { createMyCloud, createAsk } = require('./core/my-cloud.cjs');
+const { createMyCloud } = require('./core/my-cloud.cjs');
+const { createGoogleDrive } = require('./core/google-drive.cjs');
+const { createGoogleAccount, createExchange } = require('./core/google-account.cjs');
 const { createCloudLibrary } = require('./core/cloud-library.cjs');
 const { readGame } = require('./core/roms.cjs');
 const OWN = { dolphin: require('./core/dolphin.cjs'), ppsspp: require('./core/ppsspp.cjs') };
@@ -38,6 +40,7 @@ let downloads;
 let covers;
 let player;
 let mine;
+let google = null, drive = null;
 let leaving = false;
 const gameSessions = new Set();
 const runningGames = new Set();
@@ -107,7 +110,7 @@ function settings() {
 }
 function settingsPublic() {
   const s = settings();
-  return { cloudUrl: s.cloudUrl || '', cloudUser: s.cloudUser || '', cloudReady: !!s.cloudSecret, aiUrl: currentOrigin(s.aiUrl) || '', aiReady: !!s.aiSecret, socialUrl: s.socialUrl || '', socialKeyReady: !!s.socialAnonKey, catalogUrl:currentOrigin(s.catalogUrl)||DEFAULT_ORIGIN, supportUrl:s.supportUrl||'', networkAuto:true };
+  return { cloudUrl: s.cloudUrl || '', cloudUser: s.cloudUser || '', cloudReady: !!s.cloudSecret, driveEmail: s.drive?.email || '', aiUrl: currentOrigin(s.aiUrl) || '', aiReady: !!s.aiSecret, socialUrl: s.socialUrl || '', socialKeyReady: !!s.socialAnonKey, catalogUrl:currentOrigin(s.catalogUrl)||DEFAULT_ORIGIN, supportUrl:s.supportUrl||'', networkAuto:true };
 }
 function storeSettings(partial) {
   const old = settings();
@@ -134,14 +137,16 @@ function cloudSettings() {
   return { url: s.cloudUrl, user: s.cloudUser, password: encryptedLoad(s.cloudSecret) };
 }
 let publicConfigCache=null;
+async function publicConfig() {
+ if(!publicConfigCache || Date.now()-publicConfigCache.at>300000)publicConfigCache={value:await fetchPublicConfig(),at:Date.now()};
+ return publicConfigCache.value;
+}
 async function socialConfig() {
  const s=settings();
  // Advanced users may explicitly use a different public Supabase project.
  if(s.socialUrl && s.socialAnonKey)return social.validateSocialConfig({url:s.socialUrl,anonKey:s.socialAnonKey});
- if(!publicConfigCache || Date.now()-publicConfigCache.at>300000){
-   const value=await fetchPublicConfig();publicConfigCache={value,at:Date.now()};
- }
- return social.validateSocialConfig({url:publicConfigCache.value.socialUrl,anonKey:publicConfigCache.value.socialAnonKey});
+ const config=await publicConfig();
+ return social.validateSocialConfig({url:config.socialUrl,anonKey:config.socialAnonKey});
 }
 function currentSocialSession() {
  const s=settings();
@@ -176,7 +181,6 @@ function inspectAsync(game) {
 }
 /** Folders that hold many things. A game found loose in one is never taken whole. */
 const sharedFolders = () => [...['home', 'desktop', 'documents', 'downloads', 'appData', 'userData', 'temp'].map(name => app.getPath(name)), ...['ProgramFiles', 'ProgramFiles(x86)', 'ProgramData', 'SystemRoot', 'PUBLIC', 'LOCALAPPDATA'].map(name => process.env[name])].filter(Boolean);
-const signedInAs = () => { try { return settings().socialSession ? currentSocialSession().user.id : null; } catch { return null; } };
 /** Where this account's updates are, once the site has said that it may have them. */
 async function signedInFeed() {
   const { session } = await socialAuth(), url = `${catalogOrigin(settings().catalogUrl || DEFAULT_ORIGIN)}/api/release/`;
@@ -190,11 +194,17 @@ const ownFor = game => { const id = game.kind === 'emulated' && SYSTEMS[game.pla
 /** What this PC can show, read again each time: the card and the screen may not be the same as yesterday. */
 const lookAtPc = () => { const { size, scaleFactor } = screen.getPrimaryDisplay(); return graphics.look({ gpuInfo: () => app.getGPUInfo('basic'), height: Math.round(size.height * scaleFactor) }); };
 const discSaves = () => path.join(app.getPath('userData'), 'saves');
+/** The connected Google account. Its key is encrypted on this PC; the address and the id are not secret. */
+const keepDrive = account => { const next = settings(); if (account) next.drive = { id: account.id, email: account.email, secret: encryptedSave(account.refresh) }; else delete next.drive; fs.mkdirSync(path.dirname(resolveFiles().settings), { recursive: true }); fs.writeFileSync(resolveFiles().settings, JSON.stringify(next, null, 2), { mode: 0o600 }); };
+const readDrive = () => { const { drive } = settings(); if (!drive?.id) return null; let refresh = ''; try { refresh = encryptedLoad(drive.secret); } catch { /* another Windows account or PC cannot open it: connect again */ } return { id: drive.id, email: drive.email, refresh }; };
+const driveAccount = () => settings().drive?.id || null;
 function startCloud() {
+  google = createGoogleAccount({ clientId: async () => (await publicConfig()).googleClientId, exchange: createExchange({ origin: DEFAULT_ORIGIN }), load: readDrive, save: keepDrive, openBrowser: url => shell.openExternal(url) });
+  drive = createGoogleDrive({ token: fresh => google.token(fresh) });
   const shared = sharedFolders();
   mine = createCloudLibrary({
-    cloud: createMyCloud({ shared, api: createAsk({ origin: () => catalogOrigin(settings().catalogUrl || DEFAULT_ORIGIN), token: async () => (await socialAuth()).session.access_token }) }),
-    account: signedInAs, games: listGames, write: list => writeLibrary(resolveFiles().library, list), shared,
+    cloud: createMyCloud({ ...drive, shared }),
+    account: driveAccount, games: listGames, write: list => writeLibrary(resolveFiles().library, list), shared,
     gamesFolder: path.join(app.getPath('home'), 'Revive Games'), backups: resolveFiles().backups, running: id => runningGames.has(id),
     // A built-in game always keeps its save in the same place, even before it was ever opened on this PC.
     saveDirOf: game => { const own = ownFor(game); if (own) { try { return own.savesOf(discSaves(), game); } catch { return game.saveDir; } } if (SYSTEMS[game.platform]?.engine !== 'builtin') return game.saveDir; try { return player.saveFolder(readGame(game.exe).print); } catch { return game.saveDir; } },
@@ -207,6 +217,19 @@ function register() {
   // Only the library window may ask for these. A game window has its own short list in player.cjs.
   const handle = (channel, answer) => ipcMain.handle(channel, (event, ...values) => { if (!win || event.sender !== win.webContents) throw Error('Not allowed.'); return answer(event, ...values); });
   handle('mine:status', () => mine.status());
+  handle('drive:connect', async () => {
+    requireSecretSafe();
+    if (mine.status().jobs.length) throw Error('A game is still moving. Wait or pause it first.');
+    try { await google.connect(); } catch (error) { if (error.stopped) return null; throw error; }
+    drive.forget();
+    if (win?.isMinimized()) win.restore(); win?.focus();
+    return mine.refresh();
+  });
+  handle('drive:cancel', () => google.cancel());
+  handle('drive:disconnect', () => {
+    if (mine.status().jobs.length) throw Error('A game is still moving. Wait or pause it first.');
+    google.disconnect(); drive.forget(); return mine.refresh();
+  });
   handle('mine:refresh', () => mine.refresh());
   handle('mine:look', (_e, id) => mine.look(id));
   handle('mine:folder', async (_e, id) => {
@@ -254,12 +277,12 @@ function register() {
     const r=await social.signIn(await socialConfig(),email,password);
     if(!r?.access_token || !r?.user?.id)throw Error('Sign in did not return a valid account. Verify your email.');
     saveSocialSession({access_token:r.access_token,refresh_token:r.refresh_token,user:r.user,expiresAt:Date.now()+r.expires_in*1000});
-    mine.refresh().catch(()=>{});void updates.check();
+    void updates.check();
     return {id:r.user.id,email:r.user.email};
   });
   handle('social:signout',()=>{
     const s=settings();delete s.socialSession;
-    fs.writeFileSync(resolveFiles().settings,JSON.stringify(s,null,2),{mode:0o600});mine.refresh().catch(()=>{});return true;
+    fs.writeFileSync(resolveFiles().settings,JSON.stringify(s,null,2),{mode:0o600});return true;
   });
   handle('social:status',async()=>{
     const s=settings();try{await socialConfig();}catch(err){return {configured:false,signedIn:false,error:err.message};}
@@ -359,7 +382,7 @@ function register() {
   });
   handle('library:addCandidate', (_e, file) => addGame(file));
   handle('library:remove', (_e, id) => {
-    if (selectedGame(id).cloud?.account && selectedGame(id).cloud.account === signedInAs()) throw Error('This game is in your cloud. Remove it from your cloud first.');
+    if (selectedGame(id).cloud?.account && selectedGame(id).cloud.account === driveAccount()) throw Error('This game is in your cloud. Remove it from your cloud first.');
     writeLibrary(resolveFiles().library, listGames().filter(g => g.id !== id));
     return true; // removes launcher entry only, never game files
   });
