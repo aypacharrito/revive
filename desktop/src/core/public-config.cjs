@@ -11,7 +11,7 @@ function validatePublicConfig(data){
  if(socialUrl.protocol!=='https:'||!/^[a-z0-9-]+\.supabase\.co$/i.test(socialUrl.hostname)||socialUrl.pathname!=='/'||socialUrl.search||socialUrl.hash)throw Error('Unexpected social network URL');
  const anonKey=String(data.social.anonKey||'');
  if(!((anonKey.startsWith('sb_publishable_')||anonKey.startsWith('eyJ'))&&anonKey.length>=30&&anonKey.length<2000))throw Error('Invalid public project key');
- return {socialUrl:socialUrl.origin,socialAnonKey:anonKey,catalogUrl:DEFAULT_ORIGIN};
+ return {socialUrl:socialUrl.origin,socialAnonKey:anonKey,catalogUrl:DEFAULT_ORIGIN,googleClientId:/^[\w-]+\.apps\.googleusercontent\.com$/.test(data.googleClientId||'')?data.googleClientId:null};
 }
 async function fetchPublicConfig(origin=DEFAULT_ORIGIN,{request=fetch}={}){
  if(!TRUSTED_ORIGINS.has(origin))throw Error('Unknown REVIVE configuration server');

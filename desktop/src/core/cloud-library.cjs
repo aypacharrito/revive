@@ -101,8 +101,8 @@ function createCloudLibrary({ cloud, account, games, write, gamesFolder, backups
     const game = find(id);
     if (jobs.has(id)) throw Error('This game is already moving.');
     if (running(id)) throw Error('Close the game first.');
-    if (!account()) throw Error('Sign in first.');
-    if (kind === 'upload') look(id); else if (!game.away || !mine(game)) throw Error('This game is already on this PC.');
+    if (!account()) throw Error('Connect Google Drive first.');
+    if (kind === 'upload') look(id); else if (game.away && !mine(game)) throw Error('This game is in a different Google Drive. Connect that one in Settings.'); else if (!game.away) throw Error('This game is already on this PC.');
     const stop = new AbortController(), job = { id, kind, status: 'waiting', bytes: 0, total: game.cloud?.size || 0, speed: 0, stop };
     jobs.set(id, job); set(id, { cloudStopped: null }); tell();
     let mark = now(), from = null;

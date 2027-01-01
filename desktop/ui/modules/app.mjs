@@ -182,6 +182,9 @@ async function performAction(e){
    }
    case 'import-candidate':{const candidate=s.candidates?.[Number(target.dataset.index)];if(!candidate)return;const game=await call('importCandidate',candidate.exe);closeModal();s.selected=game.id;await refreshLibrary();await setView('game');toast(`${game.title} added.`);return;}
    case 'play':case 'play-recent':await call('launchGame',action==='play-recent'?target.dataset.id:id);await refreshLibrary({background:true});return;
+   case 'drive-connect':{if(s.connectingDrive)return;s.connectingDrive=true;render({retainScroll:true});try{const done=await call('connectDrive');if(done){s.myCloud=done;toast('Google Drive connected.');}}finally{s.connectingDrive=false;if(s.view==='settings')s.cloudConfig=await call('settings');await refreshLibrary({background:true});render({retainScroll:true});}return;}
+   case 'drive-cancel':await call('cancelDrive');return;
+   case 'drive-disconnect':confirmAction('Disconnect Google Drive?','Your games stay in your Drive and on this PC. Connect again any time.',async()=>{s.myCloud=await call('disconnectDrive');s.cloudConfig=await call('settings');await refreshLibrary({background:true});render({retainScroll:true});toast('Disconnected.');},'Disconnect');return;
    case 'cloud-refresh':s.myCloud=await call('refreshMyCloud');render({retainScroll:true});return;
    case 'cloud-look':uploadSheet(await call('lookAtUpload',id));return;
    case 'cloud-folder':{const found=await call('chooseGameFolder',id);if(found)uploadSheet(found);return;}
