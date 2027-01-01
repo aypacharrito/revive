@@ -24,12 +24,13 @@ const versionOf = () => spawnSync('powershell', ['-NoProfile', '-Command', `(Get
     const json = value => { response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify(value)); };
     // Stand-ins for the sign-in and for REVIVE's site, which sends a signed-in person on to another host.
     if (place === '/revive.akroven.app/api/client-config') return json({ network: 'REVIVE', version: 1, social: { url: 'https://sample.supabase.co', anonKey: 'sb_publishable_' + 'T'.repeat(30) } });
-    if (place === '/sample.supabase.co/auth/v1/token') return json({ access_token: TOKEN, refresh_token: 'R'.repeat(30), expires_in: 3600, user: { id: ME, email: 'player@example.com' } });
+    // The app starts before it is pointed here, so it may already know the address of the real sign-in. No request goes there.
+    if (/^\/[a-z0-9-]+\.supabase\.co\/auth\/v1\/token$/.test(place)) return json({ access_token: TOKEN, refresh_token: 'R'.repeat(30), expires_in: 3600, user: { id: ME, email: 'player@example.com' } });
     if (place.startsWith('/revive.akroven.app/api/release/')) {
       if (!signedIn) { response.statusCode = 401; return response.end(); }
       asked++; response.statusCode = 302; response.setHeader('Location', `http://localhost:${server.address().port}/${path.basename(place)}`); return response.end();
     }
-    if (/^\/(?:revive\.akroven\.app|sample\.supabase\.co)\//.test(place)) return json([]);
+    if (/^\/(?:revive\.akroven\.app|[a-z0-9-]+\.supabase\.co)\//.test(place)) return json([]);
     if (request.headers.authorization) { response.statusCode = 400; return response.end(); }
     const name = place.slice(1);
     if (name === 'latest.yml') return response.end(damaged ? feed.replace(/sha512: .{8}/g, 'sha512: AAAAAAAA') : feed);
