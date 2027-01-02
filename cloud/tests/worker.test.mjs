@@ -78,6 +78,8 @@ test('website, /download and its headers are served',async()=>{
  assert.equal(home.headers.get('x-content-type-options'),'nosniff');
  assert.match(home.headers.get('content-security-policy'),/frame-ancestors 'self'/);
  const download=await call('/download');assert.equal(download.status,200);assert.match(await download.text(),/id="sign-in"/);
+ // Google links to this page from the screen where people allow REVIVE into their Drive.
+ const privacy=await call('/privacy');assert.equal(privacy.status,200);assert.match(await privacy.text(),/only see and change the files it makes/);
  assert.equal((await call('/no-such-page')).status,404);
 });
 test('only the known API routes answer',async()=>{
